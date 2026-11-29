@@ -4,6 +4,7 @@ export {
   addPeriods,
   endOfMonth,
   isLocalDate,
+  isTimeZone,
   startOfMonth,
   startOfWeek,
   todayInTimeZone,

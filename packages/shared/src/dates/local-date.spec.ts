@@ -7,6 +7,7 @@ import {
   addPeriods,
   endOfMonth,
   isLocalDate,
+  isTimeZone,
   startOfMonth,
   startOfWeek,
   todayInTimeZone,
@@ -34,6 +35,16 @@ describe('isLocalDate', () => {
     ' 2026-01-01',
   ])('rejects %j', (value) => {
     expect(isLocalDate(value)).toBe(false);
+  });
+});
+
+describe('isTimeZone', () => {
+  it.each(['UTC', 'Europe/London', 'America/Argentina/Buenos_Aires', 'Etc/GMT+5'])('accepts %s', (zone) => {
+    expect(isTimeZone(zone)).toBe(true);
+  });
+
+  it.each(['', 'Mars/Olympus_Mons', '+05:00', '-0800', 'Europe/London '])('rejects %j', (zone) => {
+    expect(isTimeZone(zone)).toBe(false);
   });
 });
 

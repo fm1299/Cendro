@@ -59,6 +59,19 @@ export function isLocalDate(value: string): boolean {
   return readParts(value) !== null;
 }
 
+/** True for an IANA zone name this runtime knows. Fixed offsets such as "+05:00" are not names. */
+export function isTimeZone(value: string): boolean {
+  if (!/^[A-Za-z]/.test(value)) {
+    return false;
+  }
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The calendar date at the instant `now` in an IANA time zone. Throws `RangeError` for an unknown zone. */
 export function todayInTimeZone(timeZone: string, now: Date = new Date()): LocalDate {
   const parts = new Intl.DateTimeFormat('en-US', {
