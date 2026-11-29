@@ -8,6 +8,7 @@
     },
     "typeCheck": false,
     "tsConfigPath": "tsconfig.build.json",
+    "assets": [{ "include": "infra/db/migrations/**/*", "outDir": "dist" }],
     "deleteOutDir": true
   }
 }

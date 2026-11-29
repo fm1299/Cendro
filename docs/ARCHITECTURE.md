@@ -104,6 +104,7 @@ infra/   ◀── used by repositories/services; imports nothing from modules/
 - Every user-owned table has `user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE`.
 - Syncable tables carry `version bigint NOT NULL`, `updated_at` and `deleted_at` (soft delete).
 - Columns are snake_case in SQL and camelCase in TypeScript (Drizzle `casing: 'snake_case'`).
+- Text columns with a fixed set of values (such as `role` or `source`) have a CHECK constraint.
 - Required extensions: `citext`, `pg_trgm`.
 
 ### 3.2 Table ownership
@@ -158,9 +159,10 @@ Index: `(user_id)`, `(family_id)`.
   the user out.
 
 #### `password_reset_tokens`
-id, user_id, token_hash unique, expires_at (1h), used_at, created_at.
+id, user_id, token_hash unique, expires_at (1h), used_at, created_at. Index: `(user_id)`.
 
 #### `oauth_accounts` (C)
+Not created yet: no milestone uses social login.
 id, user_id, provider text, provider_user_id text, created_at. Unique `(provider, provider_user_id)`.
 
 #### `user_sync_state`
@@ -192,13 +194,16 @@ key text PK (for example `groceries`), name, color char(7), icon text, sort_orde
 | version | bigint | no | |
 | created_at / updated_at / deleted_at | timestamptz | | |
 
-Unique index: `(user_id, lower(name)) WHERE deleted_at IS NULL AND archived_at IS NULL`.
+Indexes:
+- unique `(user_id, lower(name)) WHERE deleted_at IS NULL AND archived_at IS NULL`
+- unique `(user_id, default_key) WHERE default_key IS NOT NULL`: copying the defaults is safe to repeat
+- `(user_id, version)`: delta sync
 
 #### `tags` / `expense_tags`
 - `tags`: id (client UUIDv7), user_id, name (1–30 characters), version, created_at, updated_at, deleted_at.
-  Unique index `(user_id, lower(name)) WHERE deleted_at IS NULL`.
+  Unique index `(user_id, lower(name)) WHERE deleted_at IS NULL`. Index `(user_id, version)`.
 - `expense_tags`: expense_id → expenses ON DELETE CASCADE, tag_id → tags ON DELETE CASCADE, PK `(expense_id, tag_id)`.
-  An expense has at most 10 tags.
+  Index `(tag_id)`. An expense has at most 10 tags.
 
 #### `expenses`
 | Column | Type | Null | Notes |
@@ -209,15 +214,15 @@ Unique index: `(user_id, lower(name)) WHERE deleted_at IS NULL AND archived_at I
 | currency | char(3) | no | |
 | fx_rate | numeric(20,10) | no | 1 when the currency matches the default |
 | fx_source | text | no | `identity \| table \| manual` |
-| amount_default_minor | bigint | no | Converted with half-even rounding. Reports use this column. |
+| amount_default_minor | bigint | no | `>= 0`. Converted with half-even rounding. Reports use this column. |
 | default_currency | char(3) | no | The user's default currency at the time of conversion |
 | occurred_on | date | no | |
-| category_id | uuid | yes | FK → categories. Null means "Uncategorized". |
+| category_id | uuid | yes | FK → categories ON DELETE SET NULL. Null means "Uncategorized". |
 | merchant | text | yes | ≤ 120 characters |
 | merchant_normalized | text | yes | Lowercase, no punctuation or store numbers (`domain/merchant-normalize.ts`) |
 | note | text | yes | ≤ 1000 characters |
 | source | text | no | `manual \| receipt \| nl \| recurring \| import \| demo` |
-| recurring_rule_id | uuid | yes | FK → recurring_rules ON DELETE SET NULL |
+| recurring_rule_id | uuid | yes | FK → recurring_rules ON DELETE SET NULL (added with that table) |
 | version | bigint | no | |
 | field_versions | jsonb | no | `{ "<field>": <version> }` for field-level merges |
 | search_tsv | tsvector | | `GENERATED ALWAYS AS (to_tsvector('simple', coalesce(merchant,'') \|\| ' ' \|\| coalesce(note,''))) STORED` |
@@ -679,7 +684,8 @@ The cost estimate comes from a price table in config (`AI_PRICES_JSON`), in µUS
 - **Logs:** pino JSON with `requestId`, `userId` (as an id), `route`, `status` and `latencyMs`. Request headers,
   bodies and query strings are never logged. In other log data, keys matching `authorization`, `cookie`,
   `*password*`, `*token*` (except `tokensIn` and `tokensOut`), `parsedResult`, `messages` and `text` are redacted
-  at any depth. Logged errors keep only their type, message, stack and code.
+  at any depth. Logged errors keep only their type, message, stack and code. A failed database query is logged
+  without its parameter values, and a PostgreSQL data exception without the value it quotes.
 - **Errors:** Sentry in the API, web and mobile, with PII scrubbing on.
 - **Health:** `/v1/health` (liveness) and `/v1/health/ready` (readiness).
 - **AI usage:** `ai_request_logs` aggregated by the admin endpoint and a SQL view `ai_usage_daily` (NFR-OBS-3).

@@ -11,6 +11,13 @@ allowBuilds:
   '@scarf/scarf': false
   # Only falls back to WebAssembly when no native binary was installed.
   '@swc/core': false
+  # Checks the platform binary, which an optional dependency already installs.
+  esbuild: false
+  # Optional native speed-ups for ssh2, pulled in by testcontainers.
+  cpu-features: false
+  ssh2: false
+  # Prints a version warning, pulled in by testcontainers.
+  protobufjs: false
 
 minimumReleaseAgeExclude:
   - '@eslint-react/ast@5.30.7'

@@ -19,7 +19,7 @@ tool on both sides means one set of skills and one way of writing schemas.
 We will use **Drizzle ORM with drizzle-kit**:
 - **API:** `drizzle-orm/node-postgres` with schemas in `apps/api/src/infra/db/schema/*.ts`. Migrations are
   generated as SQL into `apps/api/src/infra/db/migrations/` and committed. SQL that drizzle-kit can't express
-  (extensions, generated columns, views) is added by hand to the generated migration file.
+  (extensions, views) is added by hand to the generated migration file.
 - **Mobile:** `drizzle-orm/expo-sqlite` with schemas in `apps/mobile/src/db/schema.ts`, migrations bundled with
   the app, and `useLiveQuery` for reactive lists.
 - **Casing:** `casing: 'snake_case'`, so SQL columns are snake_case and TypeScript properties are camelCase.
@@ -41,8 +41,8 @@ We will use **Drizzle ORM with drizzle-kit**:
 
 **Negative / trade-offs**
 - Less abstraction: developers must know SQL (intended here).
-- drizzle-kit can't generate some objects (extensions, generated `tsvector`, views), so those are hand-edited
-  into migrations and reviewed carefully.
+- drizzle-kit can't generate some objects (extensions, views), so those are hand-edited into migrations and
+  reviewed carefully.
 - Mobile tests need a Node SQLite driver (`better-sqlite3`) because `expo-sqlite` doesn't run under Jest.
 
 **Follow-ups**

@@ -102,16 +102,16 @@ negative amount, bad currency, more than 10 tags, a float `amountMinor`.
   response) and malformed JSON.
 
 ### 1.6 Database layer and migrations
-- [ ] `apps/api/drizzle.config.ts`
-- [ ] `apps/api/src/infra/db/client.ts` and `db.module.ts` (pg Pool, Drizzle with `casing: 'snake_case'`)
-- [ ] `apps/api/src/infra/db/schema/users.ts`, `auth.ts`, `sync.ts`, `categories.ts`, `tags.ts`, `expenses.ts`, `index.ts`
-- [ ] `apps/api/src/infra/db/sync-version.ts` (`bumpVersion(tx, userId)`)
-- [ ] `apps/api/src/infra/db/migrations/0000_init.sql`, generated, plus a hand-added
-      `CREATE EXTENSION citext, pg_trgm` and the generated `search_tsv` column
-- [ ] `apps/api/src/infra/db/seed/default-categories.ts` and `seed.ts`
-- [ ] `apps/api/test/support/test-db.ts` (a Testcontainers Postgres, migrated once per run, with each test
+- [x] `apps/api/drizzle.config.ts`
+- [x] `apps/api/src/infra/db/client.ts` and `db.module.ts` (pg Pool, Drizzle with `casing: 'snake_case'`)
+- [x] `apps/api/src/infra/db/schema/users.ts`, `auth.ts`, `sync.ts`, `categories.ts`, `tags.ts`, `expenses.ts`, `index.ts`
+- [x] `apps/api/src/infra/db/sync-version.ts` (`bumpVersion(tx, userId)`)
+- [x] `apps/api/src/infra/db/migrations/0000_init.sql`, generated (including the `search_tsv`
+      column), plus a hand-added `CREATE EXTENSION citext, pg_trgm`
+- [x] `apps/api/src/infra/db/seed/default-categories.ts` and `seed.ts`
+- [x] `apps/api/test/support/test-db.ts` (a Testcontainers Postgres, migrated once per run, with each test
       wrapped in a transaction or truncated)
-- [ ] `apps/api/test/db/migrations.int-spec.ts` and `sync-version.int-spec.ts`
+- [x] `apps/api/test/db/migrations.int-spec.ts` and `sync-version.int-spec.ts`
 
 **Verify:** `pnpm test:int` shows migrations applying to an empty database and the extensions present. 50
 concurrent `bumpVersion` calls for one user produce versions 1–50 with no gaps or duplicates.

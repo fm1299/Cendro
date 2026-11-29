@@ -5,5 +5,5 @@
     "emitDecoratorMetadata": true,
     "noEmit": true
   },
-  "include": ["src", "test", "vitest.config.mts", "vitest.int.config.mts"]
+  "include": ["src", "test", "drizzle.config.ts", "vitest.config.mts", "vitest.int.config.mts"]
 }

@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['test/**/*.int-spec.ts'],
+    // Starts PostgreSQL once for the run, so these tests need Docker.
+    globalSetup: ['test/support/global-setup.ts'],
     restoreMocks: true,
     unstubEnvs: true,
     testTimeout: 30_000,

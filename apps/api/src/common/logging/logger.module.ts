@@ -7,6 +7,7 @@ import type { Options } from 'pino-http';
 import { ConfigModule, ENV } from '../../config/config.module';
 import type { Env } from '../../config/env.schema';
 import { redactLogObject } from './redact';
+import { serializeError } from './serialize-error';
 
 type AccessLogRequest = IncomingMessage & { originalUrl?: string; route?: { path?: unknown } };
 type AccessLogResponse = ServerResponse & { locals?: { errorCode?: string } };
@@ -25,15 +26,6 @@ function accessLog(req: AccessLogRequest, res: AccessLogResponse, value: { laten
     code: res.locals?.errorCode,
     userId: req.context?.userId,
   };
-}
-
-/** Only these fields, because libraries attach request bodies and query parameters to their errors. */
-function serializeError(error: { type?: string; message?: string; stack?: string; code?: unknown }) {
-  // Anything can be thrown, and a bare string has none of these fields.
-  if (typeof error !== 'object') {
-    return { message: String(error) };
-  }
-  return { type: error.type, message: error.message, stack: error.stack, code: error.code };
 }
 
 export function pinoHttpOptions(level: Env['LOG_LEVEL']): Options {
