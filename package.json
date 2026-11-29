@@ -1,0 +1,30 @@
+{
+  "name": "expenses-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:int": "turbo run test:int",
+    "test:e2e": "turbo run test:e2e",
+    "deps:check": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "dev:setup": "node scripts/dev-setup.mjs",
+    "evals": "turbo run evals",
+    "evals:live": "turbo run evals:live"
+  },
+  "devDependencies": {
+    "@expenses/config": "workspace:*",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "turbo": "^2.11.13",
+    "typescript": "~6.0.3"
+  }
+}

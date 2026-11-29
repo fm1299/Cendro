@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+.next/
+next-env.d.ts
+.expo/
+*.tsbuildinfo
+
+# tooling caches and reports
+.turbo/
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# docs
+docs/
