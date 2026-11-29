@@ -83,17 +83,17 @@ negative amount, bad currency, more than 10 tags, a float `amountMinor`.
 **Verify:** `pnpm dev:setup` leaves every container healthy, and running it a second time is a no-op.
 
 ### 1.5 API bootstrap, errors and health
-- [ ] `apps/api/package.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.build.json`, `apps/api/.swcrc`,
-      `apps/api/vitest.config.ts`, `apps/api/vitest.int.config.ts`
-- [ ] `apps/api/src/main.ts` (helmet, `/v1` prefix, body limit, Swagger at `/v1/docs`)
-- [ ] `apps/api/src/app.module.ts`
-- [ ] `apps/api/src/config/env.schema.ts` and `config.module.ts`
-- [ ] `apps/api/src/common/logging/logger.module.ts` (pino with redaction)
-- [ ] `apps/api/src/common/context/request-context.ts` (AsyncLocalStorage) and `request-id.middleware.ts`
-- [ ] `apps/api/src/common/errors/app-error.ts` and `problem-details.filter.ts`, with `problem-details.filter.spec.ts`
-- [ ] `apps/api/src/common/validation/zod-validation.pipe.ts`
-- [ ] `apps/api/src/modules/health/health.module.ts` and `health.controller.ts`
-- [ ] `apps/api/src/openapi.ts`
+- [x] `apps/api/package.json`, `apps/api/tsconfig.json`, `apps/api/tsconfig.build.json`, `apps/api/.swcrc`,
+      `apps/api/vitest.config.mts`, `apps/api/vitest.int.config.mts`
+- [x] `apps/api/src/main.ts` (helmet, `/v1` prefix, body limit, Swagger at `/v1/docs`)
+- [x] `apps/api/src/app.module.ts`
+- [x] `apps/api/src/config/env.schema.ts` and `config.module.ts`
+- [x] `apps/api/src/common/logging/logger.module.ts` (pino with redaction)
+- [x] `apps/api/src/common/context/request-context.ts` (AsyncLocalStorage) and `request-id.middleware.ts`
+- [x] `apps/api/src/common/errors/app-error.ts` and `problem-details.filter.ts`, with `problem-details.filter.spec.ts`
+- [x] `apps/api/src/common/validation/zod-validation.pipe.ts`
+- [x] `apps/api/src/modules/health/health.module.ts` and `health.controller.ts`
+- [x] `apps/api/src/openapi.ts`
 
 **Verify:**
 - `pnpm --filter @expenses/api dev` serves `GET /v1/health` with 200.

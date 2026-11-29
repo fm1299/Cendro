@@ -381,7 +381,8 @@ then wipes its synced rows (keeping pending ones) and pulls from cursor 0.
   with camelCase keys. OpenAPI JSON is served at `/v1/openapi.json` and Swagger UI at `/v1/docs`.
 - **Auth:** `Authorization: Bearer <accessToken>` (a JWT, 15 min, `sub=userId`, `role`, `demo`). Every route
   except auth, health and docs requires it.
-- **Request ids:** the server echoes the client's `X-Request-Id` or generates a UUIDv7, and logs it.
+- **Request ids:** the server echoes the client's `X-Request-Id` or generates a UUIDv7, and logs it. A client id is
+  accepted only if it is 1–128 characters of `A-Z a-z 0-9 . _ : -`.
 - **Shared scalar types:** Money is `{ amountMinor: int>0, currency: /^[A-Z]{3}$/ }`, LocalDate is
   `"YYYY-MM-DD"`, Timestamp is ISO-8601 UTC ending in `Z`, and Uuid is an RFC 4122 string.
 - **Pagination:** `?limit=` (1–100, default 50) and `&cursor=` return `{ items: T[], nextCursor: string | null }`.
@@ -675,8 +676,10 @@ The cost estimate comes from a price table in config (`AI_PRICES_JSON`), in µUS
 ---
 
 ## 9. Observability
-- **Logs:** pino JSON with `requestId`, `userId` (as an id), `route`, `status` and `latencyMs`. Redaction paths
-  cover `authorization`, `cookie`, `password*`, `*token*`, `parsedResult`, `messages` and `text`.
+- **Logs:** pino JSON with `requestId`, `userId` (as an id), `route`, `status` and `latencyMs`. Request headers,
+  bodies and query strings are never logged. In other log data, keys matching `authorization`, `cookie`,
+  `*password*`, `*token*` (except `tokensIn` and `tokensOut`), `parsedResult`, `messages` and `text` are redacted
+  at any depth. Logged errors keep only their type, message, stack and code.
 - **Errors:** Sentry in the API, web and mobile, with PII scrubbing on.
 - **Health:** `/v1/health` (liveness) and `/v1/health/ready` (readiness).
 - **AI usage:** `ai_request_logs` aggregated by the admin endpoint and a SQL view `ai_usage_daily` (NFR-OBS-3).

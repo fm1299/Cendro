@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "sourceRoot": "src",
+  "compilerOptions": {
+    "builder": {
+      "type": "swc",
+      "options": { "swcrcPath": ".swcrc", "ignore": ["**/*.spec.ts"], "stripLeadingPaths": true }
+    },
+    "typeCheck": false,
+    "tsConfigPath": "tsconfig.build.json",
+    "deleteOutDir": true
+  }
+}

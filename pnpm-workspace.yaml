@@ -5,6 +5,13 @@ packages:
 # pnpm reads its settings from this file. .npmrc holds only registry and auth settings.
 engineStrict: true
 
+# Install scripts that are deliberately not run.
+allowBuilds:
+  # Install-time analytics, pulled in by swagger-ui-dist.
+  '@scarf/scarf': false
+  # Only falls back to WebAssembly when no native binary was installed.
+  '@swc/core': false
+
 minimumReleaseAgeExclude:
   - '@eslint-react/ast@5.30.7'
   - '@eslint-react/core@5.30.7'
