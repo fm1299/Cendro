@@ -42,6 +42,8 @@ the build order lives in [PLAN.md](PLAN.md).
 | Mobile | `apps/mobile` | Expo / EAS builds |
 
 Local dev uses Docker Compose with postgres:17, redis:7, minio (plus a bucket-init container) and mailpit.
+Upstream MinIO stopped publishing images, so the MinIO containers use `cgr.dev/chainguard/minio`. PostgreSQL is
+published on port 5433, which leaves 5432 to a PostgreSQL installed on the host.
 Production runs the web app on Vercel, the API and worker on Railway or Fly.io, Postgres on Neon, Redis
 alongside the API, object storage on Cloudflare R2, and mobile builds on EAS.
 

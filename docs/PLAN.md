@@ -76,9 +76,9 @@ KWD (exponent 3), `"4.50"` → 450, rounding ties, and DST boundaries.
 negative amount, bad currency, more than 10 tags, a float `amountMinor`.
 
 ### 1.4 Local infrastructure
-- [ ] `docker-compose.yml`: postgres:17, redis:7, minio + `minio-init` (creates the `receipts` bucket), mailpit, all with healthchecks
-- [ ] `.env.example`
-- [ ] `scripts/dev-setup.mjs` (copies the env file, runs `docker compose up -d --wait`, migrates, seeds)
+- [x] `docker-compose.yml`: postgres:17, redis:7, minio + `minio-init` (creates the `receipts` bucket), mailpit, all with healthchecks
+- [x] `.env.example`
+- [x] `scripts/dev-setup.mjs` (copies the env file, runs `docker compose up -d --wait`, migrates, seeds)
 
 **Verify:** `pnpm dev:setup` leaves every container healthy, and running it a second time is a no-op.
 

@@ -1,0 +1,91 @@
+# Local development services. Start them with `pnpm dev:setup`.
+# The credentials are for local use only, and every port is bound to this machine.
+name: expenses
+
+# Upstream MinIO no longer publishes images, so this is Chainguard's maintained build. It also provides `mc`.
+x-minio-image: &minio-image cgr.dev/chainguard/minio:latest
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 5s
+  retries: 20
+  start_period: 10s
+
+x-minio-credentials: &minio-credentials
+  MINIO_ROOT_USER: expenses
+  MINIO_ROOT_PASSWORD: expenses-local
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: expenses
+      POSTGRES_PASSWORD: expenses-local
+      POSTGRES_DB: expenses
+    ports:
+      # Not 5432, which a PostgreSQL installed on the host usually holds.
+      - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      <<: *healthcheck
+      # Over TCP: the temporary server that initialises a new database only listens on the socket.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'expenses', '-d', 'expenses']
+
+  redis:
+    image: redis:7
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', 'redis-cli', 'ping']
+
+  minio:
+    image: *minio-image
+    command: ['server', '/data', '--console-address', ':9001']
+    environment: *minio-credentials
+    ports:
+      - '127.0.0.1:${MINIO_PORT:-9000}:9000'
+      - '127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', 'mc', 'ready', 'local']
+
+  # Creates the bucket, then stays up so that its healthcheck can report the result.
+  minio-init:
+    image: *minio-image
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment: *minio-credentials
+    entrypoint: ['/bin/sh', '-ec']
+    command:
+      - |
+        rm -f /tmp/ready
+        # Retried because `docker compose restart` doesn't wait for `depends_on`.
+        until mc alias set storage http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do sleep 1; done
+        mc mb --ignore-existing storage/receipts
+        touch /tmp/ready
+        exec sleep infinity
+    init: true
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', '/bin/sh', '-c', 'test -f /tmp/ready']
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    ports:
+      - '127.0.0.1:${SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', '/mailpit', 'readyz']
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
