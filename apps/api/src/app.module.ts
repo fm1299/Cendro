@@ -1,19 +1,42 @@
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import type { Redis } from 'ioredis';
 
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter';
 import { LoggerModule } from './common/logging/logger.module';
+import { RateLimitGuard } from './common/throttling/rate-limit.guard';
+import { redisThrottlerStorage, throttlerOptions } from './common/throttling/throttler.config';
 import { parseJsonBody, requireJsonContentType } from './common/validation/json-body.middleware';
 import { ZodValidationPipe } from './common/validation/zod-validation.pipe';
 import { ConfigModule } from './config/config.module';
 import { DbModule } from './infra/db/db.module';
+import { REDIS, RedisModule } from './infra/redis/redis.module';
+import { AuthModule, JwtAuthGuard, RolesGuard } from './modules/auth';
 import { HealthModule } from './modules/health/health.module';
+import { UsersModule } from './modules/users';
 
 @Module({
-  imports: [ConfigModule, LoggerModule, DbModule, HealthModule],
+  imports: [
+    ConfigModule,
+    LoggerModule,
+    DbModule,
+    RedisModule,
+    ThrottlerModule.forRootAsync({
+      inject: [REDIS],
+      useFactory: (redis: Redis) => throttlerOptions(redisThrottlerStorage(redis)),
+    }),
+    AuthModule,
+    UsersModule,
+    HealthModule,
+  ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     { provide: APP_PIPE, useClass: ZodValidationPipe },
+    // Guards run in this order: who is asking, then how often, then whether they may.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
   ],
 })
 export class AppModule implements NestModule {

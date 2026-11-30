@@ -4,17 +4,19 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { createZodDto } from 'nestjs-zod';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { AppModule } from '../src/app.module';
 import { APP_OPTIONS, configureApp } from '../src/app.setup';
+import { Public } from '../src/common/context/public.decorator';
 import { getRequestContext } from '../src/common/context/request-context';
 import { ENV } from '../src/config/config.module';
-import { envSchema, parseEnv } from '../src/config/env.schema';
+import { testEnv } from './support/env';
 
 class ProbeDto extends createZodDto(createTagSchema) {}
 
 /** Routes that exist only in this test, to reach behaviour no real endpoint has yet. */
+@Public()
 @Controller('probe')
 class ProbeController {
   @Post()
@@ -52,13 +54,8 @@ describe('API bootstrap', () => {
     };
     const module = await Test.createTestingModule({ imports: [AppModule, ProbeModule] })
       .overrideProvider(ENV)
-      .useValue(
-        parseEnv(
-          // Nothing here queries the database, so it points nowhere.
-          { NODE_ENV: 'test', LOG_LEVEL: 'info', DATABASE_URL: 'postgresql://nobody@127.0.0.1:1/none' },
-          envSchema,
-        ),
-      )
+      // Nothing here queries the database. Redis counts the requests to the probe routes.
+      .useValue(testEnv({ LOG_LEVEL: 'info', REDIS_URL: inject('redisUrl') }))
       .compile();
     app = module.createNestApplication<NestExpressApplication>(APP_OPTIONS);
     configureApp(app);

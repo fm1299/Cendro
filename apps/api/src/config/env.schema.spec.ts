@@ -4,7 +4,11 @@ import { databaseEnvSchema, envSchema, parseEnv } from './env.schema';
 
 const DATABASE_URL = 'postgresql://app:secret@127.0.0.1:5433/app';
 
-const parse = (source: Record<string, string>) => parseEnv({ DATABASE_URL, ...source }, envSchema);
+const REDIS_URL = 'redis://127.0.0.1:6379';
+const JWT_SECRET = 's'.repeat(32);
+const required = { DATABASE_URL, REDIS_URL, JWT_SECRET };
+
+const parse = (source: Record<string, string>) => parseEnv({ ...required, ...source }, envSchema);
 
 describe('parseEnv', () => {
   it('applies defaults and ignores unrelated variables', () => {
@@ -12,7 +16,8 @@ describe('parseEnv', () => {
       NODE_ENV: 'development',
       API_PORT: 3001,
       LOG_LEVEL: 'info',
-      DATABASE_URL,
+      ...required,
+      TRUST_PROXY: 0,
     });
   });
 
@@ -40,6 +45,26 @@ describe('parseEnv', () => {
 
   it('reads only the database URL for the database scripts', () => {
     expect(parseEnv({ DATABASE_URL, API_PORT: 'abc' }, databaseEnvSchema)).toEqual({ DATABASE_URL });
+  });
+
+  it.each(['', '127.0.0.1:6379', 'http://127.0.0.1'])('rejects the Redis URL %j', (url) => {
+    expect(() => parse({ REDIS_URL: url })).toThrow('REDIS_URL');
+  });
+
+  it.each(['JWT_SECRET', 'JWT_SECRET_PREVIOUS'])('wants at least 32 characters in %s', (name) => {
+    expect(() => parse({ [name]: 's'.repeat(31) })).toThrow(name);
+  });
+
+  it('refuses the placeholder secret in production only', () => {
+    const placeholder = { JWT_SECRET: 'local-only-placeholder-secret-of-at-least-32-characters' };
+
+    expect(parse(placeholder).JWT_SECRET).toBe(placeholder.JWT_SECRET);
+    expect(() => parse({ ...placeholder, NODE_ENV: 'production' })).toThrow('JWT_SECRET');
+  });
+
+  it('reads the number of trusted proxies', () => {
+    expect(parse({ TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);
+    expect(() => parse({ TRUST_PROXY: 'true' })).toThrow('TRUST_PROXY');
   });
 
   it('names every bad variable without repeating its value', () => {

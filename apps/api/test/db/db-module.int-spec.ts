@@ -8,10 +8,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { pinoHttpOptions } from '../../src/common/logging/logger.module';
 import { ENV } from '../../src/config/config.module';
-import { envSchema, parseEnv } from '../../src/config/env.schema';
 import type { Database } from '../../src/infra/db/client';
 import { DB, DbModule } from '../../src/infra/db/db.module';
 import { users } from '../../src/infra/db/schema';
+import { testEnv } from '../support/env';
 import { createTestDatabase, insertUser, type TestDatabase } from '../support/test-db';
 
 describe('DbModule', () => {
@@ -23,7 +23,7 @@ describe('DbModule', () => {
     database = await createTestDatabase();
     module = await Test.createTestingModule({ imports: [DbModule] })
       .overrideProvider(ENV)
-      .useValue(parseEnv({ DATABASE_URL: database.url }, envSchema))
+      .useValue(testEnv({ DATABASE_URL: database.url }))
       .compile();
     db = module.get<Database>(DB);
   });

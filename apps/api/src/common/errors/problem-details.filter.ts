@@ -100,6 +100,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (error.code === 'INTERNAL') {
       this.logger.error({ err: exception, requestId }, 'Unhandled error');
+    } else if (error.code === 'SERVICE_UNAVAILABLE') {
+      this.logger.error({ err: error.cause, requestId }, 'Dependency unavailable');
     }
     res.locals.errorCode = error.code;
 

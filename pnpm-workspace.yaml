@@ -11,6 +11,8 @@ allowBuilds:
   '@scarf/scarf': false
   # Only falls back to WebAssembly when no native binary was installed.
   '@swc/core': false
+  # Only compiles from source on a platform the package ships no prebuilt binary for.
+  argon2: false
   # Checks the platform binary, which an optional dependency already installs.
   esbuild: false
   # Optional native speed-ups for ssh2, pulled in by testcontainers.

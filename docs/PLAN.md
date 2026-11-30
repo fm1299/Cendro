@@ -117,17 +117,17 @@ negative amount, bad currency, more than 10 tags, a float `amountMinor`.
 concurrent `bumpVersion` calls for one user produce versions 1–50 with no gaps or duplicates.
 
 ### 1.7 Auth and users
-- [ ] `apps/api/src/modules/users/users.module.ts`, `users.repository.ts`, `users.service.ts`, `me.controller.ts`, `index.ts`
-- [ ] `apps/api/src/modules/auth/auth.module.ts`, `auth.controller.ts`, `auth.service.ts`
-- [ ] `apps/api/src/modules/auth/password.service.ts` (Argon2id) and `token.service.ts` (jose access JWT,
+- [x] `apps/api/src/modules/users/users.module.ts`, `users.repository.ts`, `users.service.ts`, `me.controller.ts`, `index.ts`
+- [x] `apps/api/src/modules/auth/auth.module.ts`, `auth.controller.ts`, `auth.service.ts`
+- [x] `apps/api/src/modules/auth/password.service.ts` (Argon2id) and `token.service.ts` (jose access JWT,
       refresh generation and hashing)
-- [ ] `apps/api/src/modules/auth/refresh-token.repository.ts`
-- [ ] `apps/api/src/modules/auth/jwt-auth.guard.ts` (global, with a `@Public()` opt-out) and `roles.guard.ts`
-- [ ] `apps/api/src/common/context/current-user.decorator.ts` and `public.decorator.ts`
-- [ ] `apps/api/src/infra/redis/redis.module.ts`
-- [ ] `apps/api/src/common/throttling/throttler.config.ts` (Redis storage)
-- [ ] `apps/api/src/modules/auth/auth.service.spec.ts`
-- [ ] `apps/api/test/auth.int-spec.ts`
+- [x] `apps/api/src/modules/auth/refresh-token.repository.ts`
+- [x] `apps/api/src/modules/auth/jwt-auth.guard.ts` (global, with a `@Public()` opt-out) and `roles.guard.ts`
+- [x] `apps/api/src/common/context/current-user.decorator.ts` and `public.decorator.ts`
+- [x] `apps/api/src/infra/redis/redis.module.ts`
+- [x] `apps/api/src/common/throttling/throttler.config.ts` (Redis storage)
+- [x] `apps/api/src/modules/auth/auth.service.spec.ts`
+- [x] `apps/api/test/auth.int-spec.ts`
 
 **Verify:** the integration tests cover:
 - register → login → `GET /me`
@@ -233,6 +233,7 @@ theme, and finds no axe violations.
 - [ ] `apps/web/src/server/api-proxy.ts` (forward with Bearer, refresh-once on TOKEN_EXPIRED) and `api-proxy.spec.ts`
 - [ ] `apps/web/src/app/api/[...path]/route.ts`
 - [ ] `apps/web/src/app/api/auth/login/route.ts`, `register/route.ts`, `logout/route.ts`, `demo/route.ts`
+- [ ] Give the API the browser's address for its rate limits (the open item in ARCHITECTURE §6)
 - [ ] `apps/web/src/middleware.ts` (redirects unauthenticated users away from `(app)` routes)
 - [ ] `apps/web/src/app/(auth)/layout.tsx`, `login/page.tsx`, `register/page.tsx`
 - [ ] `apps/web/src/features/auth/login-form.tsx` and `register-form.tsx`

@@ -1,0 +1,69 @@
+import {
+  type AuthResponse,
+  authResponseSchema,
+  loginRequestSchema,
+  type RefreshResponse,
+  refreshResponseSchema,
+  refreshTokenRequestSchema,
+  registerRequestSchema,
+} from '@expenses/shared';
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { createZodDto } from 'nestjs-zod';
+
+import { type AuthenticatedUser, CurrentUser } from '../../common/context/current-user.decorator';
+import { Public } from '../../common/context/public.decorator';
+import { AuthRateLimit } from '../../common/throttling/rate-limit.decorator';
+import { AuthService } from './auth.service';
+
+class RegisterDto extends createZodDto(registerRequestSchema) {}
+class LoginDto extends createZodDto(loginRequestSchema) {}
+class RefreshTokenDto extends createZodDto(refreshTokenRequestSchema) {}
+class AuthResponseDto extends createZodDto(authResponseSchema) {}
+class RefreshResponseDto extends createZodDto(refreshResponseSchema) {}
+
+@ApiTags('auth')
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Public()
+  @AuthRateLimit()
+  @Post('register')
+  @ApiCreatedResponse({ type: AuthResponseDto })
+  register(@Body() body: RegisterDto): Promise<AuthResponse> {
+    return this.auth.register(body);
+  }
+
+  @Public()
+  @AuthRateLimit()
+  @Post('login')
+  @HttpCode(200)
+  @ApiOkResponse({ type: AuthResponseDto })
+  login(@Body() body: LoginDto): Promise<AuthResponse> {
+    return this.auth.login(body);
+  }
+
+  /** Public because the access token has usually expired by now. The refresh token is the credential. */
+  @Public()
+  @Post('refresh')
+  @HttpCode(200)
+  @ApiOkResponse({ type: RefreshResponseDto })
+  async refresh(@Body() body: RefreshTokenDto): Promise<RefreshResponse> {
+    return { tokens: await this.auth.refresh(body.refreshToken) };
+  }
+
+  @ApiBearerAuth()
+  @Post('logout')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  logout(@CurrentUser() user: AuthenticatedUser, @Body() body: RefreshTokenDto): Promise<void> {
+    return this.auth.logout(user.id, body.refreshToken);
+  }
+}

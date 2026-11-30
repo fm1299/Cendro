@@ -149,14 +149,20 @@ every such query must be filtered by `user_id`.
 | created_at / updated_at | timestamptz | no | `now()` | |
 
 #### `refresh_tokens`
-id uuid PK, user_id, family_id uuid, token_hash text unique (SHA-256 of a 32-byte random token),
+id uuid PK, user_id, family_id uuid, token_hash text unique (SHA-256 of a 256-bit token),
 device_info text (≤ 200 characters),
 created_at, expires_at (30d), revoked_at, replaced_by_id uuid.
 Index: `(user_id)`, `(family_id)`.
 - **Rotation:** each refresh revokes the presented token and issues a new one in the same family.
-- **Reuse detection:** presenting a revoked token **after a 30-second grace window** revokes the whole family.
-  Within the window, the server returns the token pair it already issued, so two concurrent refreshes don't log
-  the user out.
+- **Reuse detection:** presenting a rotated token **after a 30-second grace window** revokes the whole family.
+  Within the window, the server returns the same replacement token (with a new access token), so two concurrent
+  refreshes don't log the user out. It stops doing so once the replacement is itself rotated or revoked.
+- **Replacement tokens are derived:** a login's first token is random, and each rotation's token is
+  `HMAC-SHA256(key, previous token)`, with the key derived from `JWT_SECRET`. That lets the server repeat a
+  replacement without storing any token.
+- **Sign-out** revokes the whole family. A revoked token that was never rotated is refused and revokes nothing.
+- **Locking:** every rotation and revocation holds a per-user advisory lock for its transaction, so revoking a
+  family can't miss a token that is being rotated at that moment.
 
 #### `password_reset_tokens`
 id, user_id, token_hash unique, expires_at (1h), used_at, created_at. Index: `(user_id)`.
@@ -323,7 +329,7 @@ id, user_id, expo_token text unique, platform (`ios \| android`), created_at, la
 ### 3.5 Redis keys
 | Key | Purpose | TTL |
 |---|---|---|
-| `rl:{scope}:{id}` | Throttler counters | Window length |
+| `rl:{limit}:{id}`, `rl:{limit}:{route}:{id}` | Throttler counters. The storage library wraps each as `{key:limit}:hits` and `:blocked`. An email appears only as its SHA-256. | Window length |
 | `ai:quota:{userId}:{yyyy-mm-dd}` | Daily AI request and token counters (UTC day) | 48h |
 | `ai:cache:{feature}:{model}:{promptVersion}:{sha256(input)}` | Cached validated AI output | 7d (receipts 30d) |
 | `bull:*` | BullMQ | |
@@ -599,15 +605,27 @@ Every error response is RFC 9457 `application/problem+json`:
 | Body size | 512 KB JSON (sync push included). CSV import 5 MB. |
 | Text inputs | NL entry ≤ 500 characters. Chat message ≤ 2000 characters, ≤ 20 turns, ≤ 8000 characters of history. Categorize ≤ 320 characters total. |
 
+How the request limits are applied:
+- The credential limits (the first row) are counted per route. Every other route shares one general budget per
+  user, or per address when the request isn't authenticated (such as refresh). Liveness has no limit.
+- Requests that authentication rejects, and unknown routes, are not counted.
+- Counters live in Redis. While it is unavailable, limited routes answer `SERVICE_UNAVAILABLE`.
+- The client address comes from `X-Forwarded-For` only as far as `TRUST_PROXY` (a number of proxies) allows.
+
 ---
 
 ## 6. Authentication and session security
 - **Passwords:** Argon2id (memory 19 MiB, 2 iterations, parallelism 1, per OWASP), 12–128 characters, checked
-  against a small breached-password list.
-- **Access JWT:** HS256 signed with `JWT_SECRET` (rotatable via `kid`), 15 minutes.
+  against a small breached-password list. Login verifies a decoy hash for an unknown email, so timing doesn't
+  reveal which accounts exist. Registration does reveal it (`EMAIL_TAKEN`).
+- **Access JWT:** HS256 signed with `JWT_SECRET`, 15 minutes. The header's `kid` identifies the secret, and
+  `JWT_SECRET_PREVIOUS` keeps the old one valid during a rotation. Tokens are not checked against the database,
+  so a disabled or deleted account keeps access to other resources until its token expires.
   **Refresh token:** opaque, 30 days, rotated as described in §3.3.
 - **Web BFF** (`apps/web/src/app/api/[...path]/route.ts` and `src/server/session.ts`):
   - Tokens live in `__Host-at` and `__Host-rt` cookies: httpOnly, Secure, SameSite=Lax, Path=/.
+  - **Open:** the API sees the BFF's address, so all web users would share the per-address limits. The BFF has
+    to pass on the browser's address in a way that a direct client of the API can't forge.
   - The BFF forwards requests to `API_URL` with a Bearer header. On TOKEN_EXPIRED it refreshes once, retries the
     request and sets the rotated cookies.
   - CSRF: mutating methods require `Origin` to equal the app origin **and** the `X-Requested-With: fetch` header.
