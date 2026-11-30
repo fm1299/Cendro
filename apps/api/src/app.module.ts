@@ -1,5 +1,6 @@
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ThrottlerModule } from '@nestjs/throttler';
 import type { Redis } from 'ioredis';
 
@@ -13,7 +14,9 @@ import { ConfigModule } from './config/config.module';
 import { DbModule } from './infra/db/db.module';
 import { REDIS, RedisModule } from './infra/redis/redis.module';
 import { AuthModule, JwtAuthGuard, RolesGuard } from './modules/auth';
+import { CategoriesModule } from './modules/categories';
 import { HealthModule } from './modules/health/health.module';
+import { TagsModule } from './modules/tags';
 import { UsersModule } from './modules/users';
 
 @Module({
@@ -22,12 +25,15 @@ import { UsersModule } from './modules/users';
     LoggerModule,
     DbModule,
     RedisModule,
+    EventEmitterModule.forRoot(),
     ThrottlerModule.forRootAsync({
       inject: [REDIS],
       useFactory: (redis: Redis) => throttlerOptions(redisThrottlerStorage(redis)),
     }),
     AuthModule,
     UsersModule,
+    CategoriesModule,
+    TagsModule,
     HealthModule,
   ],
   providers: [

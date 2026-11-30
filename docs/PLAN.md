@@ -140,12 +140,12 @@ concurrent `bumpVersion` calls for one user produce versions 1–50 with no gaps
 - the `users` row and `user_sync_state` row created on register
 
 ### 1.8 Categories and tags
-- [ ] `apps/api/src/modules/categories/categories.module.ts`, `categories.controller.ts`, `categories.service.ts`,
+- [x] `apps/api/src/modules/categories/categories.module.ts`, `categories.controller.ts`, `categories.service.ts`,
       `categories.repository.ts`, `index.ts`
-- [ ] `apps/api/src/modules/categories/listeners/copy-defaults.listener.ts` (on `user.registered`)
-- [ ] `apps/api/src/modules/tags/tags.module.ts`, `tags.controller.ts`, `tags.service.ts`, `tags.repository.ts`, `index.ts`
-- [ ] `packages/shared/src/events.ts` (domain event names and payload types)
-- [ ] `apps/api/test/categories.int-spec.ts` and `tags.int-spec.ts`
+- [x] `apps/api/src/modules/categories/listeners/copy-defaults.listener.ts` (on `user.registered`)
+- [x] `apps/api/src/modules/tags/tags.module.ts`, `tags.controller.ts`, `tags.service.ts`, `tags.repository.ts`, `index.ts`
+- [x] `packages/shared/src/events.ts` (domain event names and payload types)
+- [x] `apps/api/test/categories.int-spec.ts` and `tags.int-spec.ts`
 
 **Verify:** the integration tests show:
 - a new user has the default categories
@@ -173,7 +173,7 @@ concurrent `bumpVersion` calls for one user produce versions 1–50 with no gaps
 - every filter, and `q` full-text search
 - keyset pagination that stays stable while rows are inserted between pages
 - a cursor reused with different filters → 422
-- `tagIds` round-trip
+- `tagIds` round-trip, without deleted tags
 - a seeded user with 10k expenses getting list p95 under 300 ms (NFR-PERF-1, a local benchmark script
   `apps/api/test/perf/list-expenses.bench.ts`)
 

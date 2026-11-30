@@ -185,7 +185,9 @@ and the delta cursor can't skip anything. The helper lives in `apps/api/src/infr
 
 #### `default_categories`
 key text PK (for example `groceries`), name, color char(7), icon text, sort_order int. These are copied into
-`categories` for each user when they register.
+`categories` for each user when they register, by a `user.registered` listener that registration waits for. Each
+copy gets its own version. If copying fails, the failure is logged and the account is created without them.
+Registration copies whatever the table holds, so every environment needs `db:seed`.
 
 #### `categories`
 | Column | Type | Null | Notes |
@@ -208,6 +210,7 @@ Indexes:
 #### `tags` / `expense_tags`
 - `tags`: id (client UUIDv7), user_id, name (1–30 characters), version, created_at, updated_at, deleted_at.
   Unique index `(user_id, lower(name)) WHERE deleted_at IS NULL`. Index `(user_id, version)`.
+  Deleting a tag keeps its `expense_tags` links, so reads of an expense must leave deleted tags out of `tagIds`.
 - `expense_tags`: expense_id → expenses ON DELETE CASCADE, tag_id → tags ON DELETE CASCADE, PK `(expense_id, tag_id)`.
   Index `(tag_id)`. An expense has at most 10 tags.
 
@@ -472,6 +475,16 @@ Here `pct` is an integer percentage. Status is `near` when `pct ≥ min(threshol
 | DELETE `/budgets/:id` | none | 204 | 404 |
 | GET/POST `/recurring-rules` · GET/PATCH/DELETE `/recurring-rules/:id` | `{ template, frequency, interval, anchorDate, endDate? }` | 200/201/200/204 | 404, 422 |
 | POST `/recurring-rules/:id/pause` · `/resume` | none | 200 | 404 |
+
+How category and tag writes behave:
+- A repeated create is a replay (200) only if the stored row still matches the request and isn't deleted.
+  Otherwise it is ID_CONFLICT.
+- A request that would change nothing (a PATCH with the current values, archiving an archived category, deleting
+  a deleted tag) writes nothing and allocates no version.
+- Both lists are ordered by name, ignoring case, and leave out deleted rows.
+- A path `:id` that isn't a UUID is `NOT_FOUND`.
+- Writes take the user's `user_sync_state` row lock before reading (`lockUserWrites`), the same lock
+  `bumpVersion` takes, so a check can't be overtaken by another write.
 
 **Reports** (aggregated in SQL over `amount_default_minor`, with deleted rows excluded, FR-REP-4)
 | Method & path | Response |

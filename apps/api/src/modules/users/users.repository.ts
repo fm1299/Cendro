@@ -3,6 +3,7 @@ import { eq, type SQL } from 'drizzle-orm';
 
 import type { Database } from '../../infra/db/client';
 import { DB } from '../../infra/db/db.module';
+import { violatedUniqueConstraint } from '../../infra/db/errors';
 import { users, userSyncState } from '../../infra/db/schema';
 import type { UserAccount } from './domain/user-account';
 
@@ -25,19 +26,6 @@ const columns = {
   isDemo: users.isDemo,
 };
 
-/** Drizzle wraps the driver's error, which names the constraint. */
-function isEmailTaken(error: unknown): boolean {
-  const cause = error instanceof Error ? error.cause : undefined;
-  return (
-    typeof cause === 'object' &&
-    cause !== null &&
-    'code' in cause &&
-    cause.code === '23505' &&
-    'constraint' in cause &&
-    cause.constraint === 'users_email_unique'
-  );
-}
-
 @Injectable()
 export class UsersRepository {
   constructor(@Inject(DB) private readonly db: Database) {}
@@ -54,7 +42,7 @@ export class UsersRepository {
         return user;
       });
     } catch (error) {
-      if (isEmailTaken(error)) {
+      if (violatedUniqueConstraint(error) === 'users_email_unique') {
         return 'email_taken';
       }
       throw error;
