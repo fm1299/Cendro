@@ -18,6 +18,7 @@ import { createTestDatabase } from './test-db';
 
 export type TestUser = {
   id: string;
+  refreshToken: string;
   /** Supertest, with this user's access token. */
   get: (path: string) => request.Test;
   post: (path: string, body?: object) => request.Test;
@@ -60,6 +61,7 @@ export async function createTestApi({ redisDatabase }: { redisDatabase: number }
 
     return {
       id: user.id,
+      refreshToken: tokens.refreshToken,
       get: (path) => as(api().get(`/v1${path}`)),
       post: (path, body) => as(api().post(`/v1${path}`)).send(body),
       patch: (path, body) => as(api().patch(`/v1${path}`)).send(body),

@@ -178,9 +178,9 @@ concurrent `bumpVersion` calls for one user produce versions 1–50 with no gaps
   `apps/api/test/perf/list-expenses.bench.ts`, run with `pnpm --filter @expenses/api bench`)
 
 ### 1.10 Cross-user security suite
-- [ ] `apps/api/test/support/factories.ts` (users, categories, tags, expenses)
-- [ ] `apps/api/test/support/route-inventory.ts` (reads the OpenAPI document and lists every route with a path id)
-- [ ] `apps/api/test/security/cross-user.int-spec.ts`
+- [x] `apps/api/test/support/factories.ts` (users, categories, tags, expenses)
+- [x] `apps/api/test/support/route-inventory.ts` (reads the OpenAPI document and lists every route with a path id)
+- [x] `apps/api/test/security/cross-user.int-spec.ts`
 
 **Verify:** for every route with an `:id`, user B gets 404 on user A's resource, and the list endpoints never
 return A's rows. A temporary deliberate scoping bug in `expenses.repository.ts` makes the suite fail. The test
