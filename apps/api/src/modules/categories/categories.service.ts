@@ -23,6 +23,15 @@ export class CategoriesService {
     return records.map(toCategory);
   }
 
+  /** Whether the user's category with this id can be given to something new. Null if they have none. */
+  async statusOf(userId: string, id: string): Promise<'active' | 'archived' | null> {
+    const category = await this.categories.find(userId, id);
+    if (!category) {
+      return null;
+    }
+    return category.archivedAt === null ? 'active' : 'archived';
+  }
+
   /** `created` is false when this repeats a request that already succeeded. */
   create(userId: string, input: CreateCategory): Promise<{ category: Category; created: boolean }> {
     const values = { ...input, icon: input.icon ?? null };

@@ -15,6 +15,7 @@ import { DbModule } from './infra/db/db.module';
 import { REDIS, RedisModule } from './infra/redis/redis.module';
 import { AuthModule, JwtAuthGuard, RolesGuard } from './modules/auth';
 import { CategoriesModule } from './modules/categories';
+import { ExpensesModule } from './modules/expenses';
 import { HealthModule } from './modules/health/health.module';
 import { TagsModule } from './modules/tags';
 import { UsersModule } from './modules/users';
@@ -34,6 +35,7 @@ import { UsersModule } from './modules/users';
     UsersModule,
     CategoriesModule,
     TagsModule,
+    ExpensesModule,
     HealthModule,
   ],
   providers: [

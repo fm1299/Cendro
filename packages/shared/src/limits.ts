@@ -46,6 +46,7 @@ export const FIELD_LIMITS = {
   tagName: 30,
   merchant: 120,
   note: 1000,
+  searchQuery: 200,
   tagsPerExpense: 10,
 } as const;
 

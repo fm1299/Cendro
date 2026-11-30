@@ -91,6 +91,15 @@ export class CategoriesRepository {
       .orderBy(sql`lower(${categories.name})`, asc(categories.id));
   }
 
+  /** The category if the user has it and it isn't deleted. */
+  async find(userId: string, id: string): Promise<CategoryRecord | null> {
+    const [row] = await this.db
+      .select(columns)
+      .from(categories)
+      .where(and(eq(categories.userId, userId), eq(categories.id, id), isNull(categories.deletedAt)));
+    return row ?? null;
+  }
+
   /** Runs `work` in a transaction that the user's other writes wait for. */
   async withLock<T>(userId: string, work: (locked: LockedCategories) => Promise<T>): Promise<T> {
     try {

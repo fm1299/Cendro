@@ -156,26 +156,26 @@ concurrent `bumpVersion` calls for one user produce versions 1–50 with no gaps
 - tag CRUD works, including soft delete
 
 ### 1.9 Expenses CRUD, filters and pagination
-- [ ] `apps/api/src/modules/expenses/expenses.module.ts`, `expenses.controller.ts`, `expenses.service.ts`,
+- [x] `apps/api/src/modules/expenses/expenses.module.ts`, `expenses.controller.ts`, `expenses.service.ts`,
       `expenses.repository.ts`, `index.ts`
-- [ ] `apps/api/src/modules/expenses/domain/merchant-normalize.ts` and `merchant-normalize.spec.ts`
-- [ ] `apps/api/src/modules/expenses/domain/field-versions.ts` and `field-versions.spec.ts`
-- [ ] `apps/api/src/common/pagination/cursor.ts` and `cursor.spec.ts`
-- [ ] `apps/api/src/modules/fx/fx.module.ts`, `fx.service.ts`, `index.ts` (identity only for now: a non-default
+- [x] `apps/api/src/modules/expenses/domain/merchant-normalize.ts` and `merchant-normalize.spec.ts`
+- [x] `apps/api/src/modules/expenses/domain/field-versions.ts` and `field-versions.spec.ts`
+- [x] `apps/api/src/common/pagination/cursor.ts` and `cursor.spec.ts`
+- [x] `apps/api/src/modules/fx/fx.module.ts`, `fx.service.ts`, `index.ts` (identity only for now: a non-default
       currency gets `FX_RATE_UNAVAILABLE` unless `fxRate` is supplied)
-- [ ] `apps/api/test/expenses.int-spec.ts`
+- [x] `apps/api/test/expenses.int-spec.ts`
 
 **Verify:** the integration tests cover:
 - create, read, update and delete
 - replaying the same id and payload → 200; the same id with a different payload → 409 ID_CONFLICT
 - PATCH with a stale `expectedVersion` → 409 with `details.current`
 - soft delete hiding the row from the list
-- every filter, and `q` full-text search
+- every filter, and `q` full-text search, including partial words
 - keyset pagination that stays stable while rows are inserted between pages
 - a cursor reused with different filters → 422
 - `tagIds` round-trip, without deleted tags
 - a seeded user with 10k expenses getting list p95 under 300 ms (NFR-PERF-1, a local benchmark script
-  `apps/api/test/perf/list-expenses.bench.ts`)
+  `apps/api/test/perf/list-expenses.bench.ts`, run with `pnpm --filter @expenses/api bench`)
 
 ### 1.10 Cross-user security suite
 - [ ] `apps/api/test/support/factories.ts` (users, categories, tags, expenses)

@@ -11,7 +11,8 @@
     "db:seed": "pnpm --filter \"@expenses/api^...\" run build && tsx src/infra/db/seed/seed.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage",
-    "test:int": "vitest run --config vitest.int.config.mts"
+    "test:int": "vitest run --config vitest.int.config.mts",
+    "bench": "pnpm --filter \"@expenses/api^...\" run build && vitest run --config vitest.bench.config.mts"
   },
   "dependencies": {
     "@expenses/shared": "workspace:*",

@@ -7,6 +7,7 @@ import {
   emailSchema,
   localeSchema,
   passwordSchema,
+  textSchema,
   timeZoneSchema,
   timestampSchema,
 } from './common.js';
@@ -23,7 +24,7 @@ export const registerRequestSchema = z.object({
 export const loginRequestSchema = z.object({
   email: emailSchema,
   password: currentPasswordSchema,
-  deviceInfo: z.string().max(FIELD_LIMITS.deviceInfo).optional(),
+  deviceInfo: textSchema().max(FIELD_LIMITS.deviceInfo).optional(),
 });
 
 export const tokensSchema = z.object({

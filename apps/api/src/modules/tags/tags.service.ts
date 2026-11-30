@@ -14,6 +14,11 @@ export class TagsService {
     return records.map(toTag);
   }
 
+  /** Whether the user has every one of these tags. The ids must not repeat. */
+  async allExist(userId: string, ids: string[]): Promise<boolean> {
+    return (await this.tags.count(userId, ids)) === ids.length;
+  }
+
   /** `created` is false when this repeats a request that already succeeded. */
   create(userId: string, input: CreateTag): Promise<{ tag: Tag; created: boolean }> {
     return this.tags.withLock(userId, async (locked) => {

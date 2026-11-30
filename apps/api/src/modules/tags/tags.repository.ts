@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error';
 import type { Database, Transaction } from '../../infra/db/client';
@@ -78,6 +78,10 @@ export class TagsRepository {
       .from(tags)
       .where(and(eq(tags.userId, userId), isNull(tags.deletedAt)))
       .orderBy(sql`lower(${tags.name})`, asc(tags.id));
+  }
+
+  async count(userId: string, ids: string[]): Promise<number> {
+    return this.db.$count(tags, and(eq(tags.userId, userId), inArray(tags.id, ids), isNull(tags.deletedAt)));
   }
 
   /** Runs `work` in a transaction that the user's other writes wait for. */

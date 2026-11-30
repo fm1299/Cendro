@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { FIELD_LIMITS } from '../limits.js';
-import { nameSchema, timestampSchema, uuidSchema, versionSchema } from './common.js';
+import { nameSchema, textSchema, timestampSchema, uuidSchema, versionSchema } from './common.js';
 
 /** `#RRGGBB` */
 export const colorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Must be a colour as #RRGGBB');
@@ -22,7 +22,7 @@ export const createCategorySchema = z.object({
   id: uuidSchema,
   name: nameSchema(FIELD_LIMITS.categoryName),
   color: colorSchema,
-  icon: z.string().min(1).max(FIELD_LIMITS.categoryIcon).nullable().optional(),
+  icon: textSchema().min(1).max(FIELD_LIMITS.categoryIcon).nullable().optional(),
 });
 
 export const updateCategorySchema = createCategorySchema

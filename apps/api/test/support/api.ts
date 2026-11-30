@@ -72,6 +72,10 @@ export async function createTestApi({ redisDatabase }: { redisDatabase: number }
     database,
     api,
     register,
+    /** For tests that make more requests than a minute allows. */
+    forgetRateLimits: async () => {
+      await redis.flushdb();
+    },
     /** Empties the database and the rate limit counters, then restores what `db:seed` provides. */
     reset: async () => {
       await database.reset();

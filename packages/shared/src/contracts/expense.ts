@@ -7,6 +7,7 @@ import {
   cursorQuerySchema,
   fxRateSchema,
   localDateSchema,
+  nameSchema,
   optionalTextSchema,
   queryArraySchema,
   queryIntSchema,
@@ -60,6 +61,7 @@ export const createExpenseSchema = z.object({
   /** Allowed only when `currency` differs from the user's default, which the server checks. */
   fxRate: fxRateSchema.optional(),
   source: expenseSourceSchema.extract(['manual', 'receipt', 'nl']).optional(),
+  /** Refused until receipts and suggestions exist. */
   receiptId: uuidSchema.optional(),
   suggestionId: uuidSchema.optional(),
 });
@@ -73,14 +75,16 @@ export const updateExpenseSchema = createExpenseSchema
 export const expenseFilterSchema = z.object({
   from: localDateSchema.optional(),
   to: localDateSchema.optional(),
-  /** `none` means uncategorized. */
+  /** Any of these. `none` means uncategorized. */
   categoryId: queryArraySchema(z.union([uuidSchema, z.literal('none')])).optional(),
+  /** All of these. */
   tagId: queryArraySchema(uuidSchema).optional(),
   /** Minor units of the default currency. */
   minAmount: queryIntSchema(0).optional(),
   maxAmount: queryIntSchema(0).optional(),
-  merchant: z.string().trim().min(1).max(FIELD_LIMITS.merchant).optional(),
-  q: z.string().trim().min(1).optional(),
+  merchant: nameSchema(FIELD_LIMITS.merchant).optional(),
+  /** Words, or the starts of words, in the merchant or the note. */
+  q: nameSchema(FIELD_LIMITS.searchQuery).optional(),
   sort: z.enum(['occurredOn', 'amount', 'createdAt']).default('occurredOn'),
   order: z.enum(['asc', 'desc']).default('desc'),
 });

@@ -124,7 +124,8 @@ infra/   ◀── used by repositories/services; imports nothing from modules/
 | maintenance | No tables. It hard-deletes rows for retention (§3.4) through the owning modules' services. |
 
 `reports` and the `ai/assistant` tools may **read** any user-scoped table through their own repositories, and
-every such query must be filtered by `user_id`.
+every such query must be filtered by `user_id`. `expenses` also reads `tags`, to leave deleted ones out of
+`tagIds` and the tag filter.
 
 ### 3.3 Tables
 
@@ -228,7 +229,7 @@ Indexes:
 | occurred_on | date | no | |
 | category_id | uuid | yes | FK → categories ON DELETE SET NULL. Null means "Uncategorized". |
 | merchant | text | yes | ≤ 120 characters |
-| merchant_normalized | text | yes | Lowercase, no punctuation or store numbers (`domain/merchant-normalize.ts`) |
+| merchant_normalized | text | yes | Lowercase, no punctuation, store numbers or accents on Latin letters (`domain/merchant-normalize.ts`) |
 | note | text | yes | ≤ 1000 characters |
 | source | text | no | `manual \| receipt \| nl \| recurring \| import \| demo` |
 | recurring_rule_id | uuid | yes | FK → recurring_rules ON DELETE SET NULL (added with that table) |
@@ -369,6 +370,8 @@ Money is stored as SQLite `INTEGER`. Dates are TEXT `YYYY-MM-DD` and timestamps 
 2. Look up the entity by `id`. If the row exists **under another user**, return `rejected` / `ID_CONFLICT`.
 3. **upsert, row absent:** insert with a new version. Unique-name collisions on categories or tags get a ` (2)`
    suffix, and the client accepts the returned record. Result: **`applied`**.
+   Open: the REST endpoints refuse to give an expense an archived category. A push has to accept it, since the
+   device may have chosen it before learning it was archived.
 4. **upsert, row tombstoned:** result **`deleted`**, returning the tombstone. A delete beats a concurrent edit.
 5. **upsert, row live:** for each field in `changedFields`:
    - If `field_versions[f] > baseVersion`, the server changed that field after the client's base. That's a
@@ -398,10 +401,12 @@ then wipes its synced rows (keeping pending ones) and pulls from cursor 0.
 - **Request ids:** the server echoes the client's `X-Request-Id` or generates a UUIDv7, and logs it. A client id is
   accepted only if it is 1–128 characters of `A-Z a-z 0-9 . _ : -`.
 - **Shared scalar types:** Money is `{ amountMinor: int>0, currency: /^[A-Z]{3}$/ }`, LocalDate is
-  `"YYYY-MM-DD"`, Timestamp is ISO-8601 UTC ending in `Z`, and Uuid is an RFC 4122 string.
+  `"YYYY-MM-DD"`, Timestamp is ISO-8601 UTC ending in `Z`, and Uuid is an RFC 4122 string, lowercased on input. Text may not contain the NUL
+  character.
 - **Pagination:** `?limit=` (1–100, default 50) and `&cursor=` return `{ items: T[], nextCursor: string | null }`.
-  The cursor is opaque base64url encoding `{ sort, k: lastSortValue, id: lastId, f: filtersHash }`. Reusing it
-  with different filters or sort gives `VALIDATION_FAILED`.
+  The cursor is opaque base64url encoding `{ sort, k: lastSortValue, id: lastId, f: filtersHash }`, where
+  `sort` includes the direction and `k` is the value as the database writes it (microseconds included). Reusing
+  it with different filters or sort gives `VALIDATION_FAILED`. `limit` may change between pages.
 - **Ownership:** a resource owned by another user always returns `404 NOT_FOUND`.
 - **Optimistic concurrency:** a PATCH body includes `expectedVersion`. If it doesn't match, the server returns
   `409 VERSION_CONFLICT`, with the current resource in `details.current`.
@@ -454,7 +459,7 @@ Here `pct` is an integer percentage. Status is `near` when `pct ≥ min(threshol
 **Expenses**
 | Method & path | Request | Success | Notable errors |
 |---|---|---|---|
-| GET `/expenses` | Query: `from, to` (LocalDate), `categoryId` (repeatable, `none` = uncategorized), `tagId` (repeatable), `minAmount, maxAmount` (minor, default currency), `merchant` (prefix/trigram), `q` (full text), `sort=occurredOn\|amount\|createdAt`, `order=asc\|desc`, `limit, cursor` | 200 `Page<Expense>` | 422 |
+| GET `/expenses` | Query: `from, to` (LocalDate), `categoryId` (repeatable, `none` = uncategorized), `tagId` (repeatable), `minAmount, maxAmount` (minor, default currency), `merchant` (prefix/trigram), `q` (word prefixes), `sort=occurredOn\|amount\|createdAt`, `order=asc\|desc`, `limit, cursor` | 200 `Page<Expense>` | 422 |
 | POST `/expenses` | `CreateExpense` | **201** created; **200** if the same `id` already exists for this user with an equal payload (replay) | 409 ID_CONFLICT (id exists with a different payload or for another user), 422, 422 FX_RATE_UNAVAILABLE |
 | GET `/expenses/:id` | none | 200 `Expense` | 404 |
 | PATCH `/expenses/:id` | `UpdateExpense` | 200 `Expense` | 404, 409 VERSION_CONFLICT, 422 |
@@ -485,6 +490,23 @@ How category and tag writes behave:
 - A path `:id` that isn't a UUID is `NOT_FOUND`.
 - Writes take the user's `user_sync_state` row lock before reading (`lockUserWrites`), the same lock
   `bumpVersion` takes, so a check can't be overtaken by another write.
+
+How expense requests behave:
+- A repeated create is a replay if the stored expense isn't deleted and equals what the request sends. It is
+  checked first, so it succeeds even if a tag has since been deleted or the default currency changed.
+- A category or tag that isn't the user's is `VALIDATION_FAILED` on that field, and so is giving an expense an
+  archived category. One it already has stays valid. `receiptId` and `suggestionId` are refused until receipts
+  and suggestions exist.
+- While an expense keeps its currency, an edit also keeps its rate and the `default_currency` it was converted
+  into, so changing the amount needs no new rate even after the user's default changes. A new currency or rate
+  converts into the current default. Until the recompute job exists (PLAN 6.5), expenses from before such a
+  change stay in the old currency, so amount filters and sorting compare different currencies.
+- A PATCH that changes nothing writes nothing. Sorting ties are broken by id.
+- Filters: `from`, `to`, `minAmount` and `maxAmount` are inclusive. Repeated `categoryId` values mean any of
+  them, and repeated `tagId` values mean all of them. `merchant` is normalized, then matched as a prefix or by
+  trigram similarity.
+- `q` is for searching while typing: each of its words has to start a word of the merchant or note. It has no
+  operators or phrases, and it is sensitive to accents.
 
 **Reports** (aggregated in SQL over `amount_default_minor`, with deleted rows excluded, FR-REP-4)
 | Method & path | Response |
@@ -616,7 +638,7 @@ Every error response is RFC 9457 `application/problem+json`:
 | AI endpoints | 20/min per user. Daily: 200 requests and 300k tokens (demo users: 20 requests). Override with `users.ai_daily_request_limit`. |
 | Receipt uploads | 30/day per user, ≤ 5 MB, JPEG/PNG/WebP. Mobile resizes to ≤1600 px JPEG before upload. |
 | Body size | 512 KB JSON (sync push included). CSV import 5 MB. |
-| Text inputs | NL entry ≤ 500 characters. Chat message ≤ 2000 characters, ≤ 20 turns, ≤ 8000 characters of history. Categorize ≤ 320 characters total. |
+| Text inputs | Expense search `q` ≤ 200 characters. NL entry ≤ 500 characters. Chat message ≤ 2000 characters, ≤ 20 turns, ≤ 8000 characters of history. Categorize ≤ 320 characters total. |
 
 How the request limits are applied:
 - The credential limits (the first row) are counted per route. Every other route shares one general budget per

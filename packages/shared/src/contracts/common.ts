@@ -5,7 +5,13 @@ import { isLocalDate, isTimeZone } from '../dates/index.js';
 import { FIELD_LIMITS, PAGINATION } from '../limits.js';
 import { isCurrencyCode, isFxRate, type Money } from '../money/index.js';
 
-export const uuidSchema = z.uuid();
+/** Lowercased, so that comparing ids as text agrees with the database. */
+export const uuidSchema = z.uuid().toLowerCase();
+
+/** A string that can be stored: PostgreSQL text can't hold the NUL character. */
+export function textSchema() {
+  return z.string().refine((value) => !value.includes('\0'), 'Must not contain the NUL character');
+}
 
 export const localDateSchema = z
   .string()
@@ -54,13 +60,12 @@ export const versionSchema = z.int().nonnegative();
 
 /** A required name, stored without surrounding spaces. */
 export function nameSchema(maxLength: number) {
-  return z.string().trim().min(1).max(maxLength);
+  return textSchema().trim().min(1).max(maxLength);
 }
 
 /** Free text that can be cleared. Blank input is stored as `null`. */
 export function optionalTextSchema(maxLength: number) {
-  return z
-    .string()
+  return textSchema()
     .trim()
     .max(maxLength)
     .transform((value) => (value === '' ? null : value))
