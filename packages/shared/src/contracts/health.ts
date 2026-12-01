@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Liveness: the process is up and answering. */
+/** What a health check answers when it passes. A failing one answers with a problem. */
 export const healthSchema = z.object({
   status: z.literal('ok'),
 });

@@ -1,0 +1,82 @@
+# Runs on every pull request, and on main after a merge (NFR-PORT-2). Actions are pinned to commits, since a
+# tag can be moved. Dependabot updates the pins and the version comments beside them.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push to a pull request makes the older run pointless. Every commit on main is checked.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Lint, test and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Takes the version from `packageManager` in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Linting uses type information, which comes from the shared packages' build output.
+      - run: pnpm exec turbo run build --filter=./packages/*
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm deps:check
+      # With coverage, which fails below the thresholds.
+      - run: pnpm test
+      # Testcontainers starts PostgreSQL and Redis on the runner's Docker.
+      - run: pnpm test:int
+      - run: pnpm build
+
+  # The image the API ships as, started against an empty database.
+  image:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Builds it, migrates and seeds, and returns once the API's healthcheck passes.
+      - run: docker compose --profile full up --build --detach --wait --wait-timeout 180 api
+      # Through the published port, as a client would.
+      - run: curl --fail --silent --show-error http://127.0.0.1:3001/v1/health/ready
+      - name: Container logs
+        if: ${{ failure() }}
+        run: docker compose --profile full logs
+
+  # Apart from the checks, so that a new advisory doesn't hide whether the code works (NFR-SEC-8).
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm audit --prod
+      # Development dependencies too. Accepted advisories are in osv-scanner.toml, beside the lockfile.
+      - name: OSV-Scanner
+        # Runs even when the audit failed, to report everything at once.
+        if: ${{ !cancelled() }}
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        with:
+          scan-args: --lockfile=pnpm-lock.yaml

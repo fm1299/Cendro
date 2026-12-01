@@ -95,4 +95,18 @@ describe('react overlay', () => {
 
     await expect(lint(code, 'sample.tsx', react)).resolves.toContain('jsx-a11y-x/alt-text');
   });
+
+  // The one thing the a11y plugin uses `minimatch` for, which pnpm-workspace.yaml overrides.
+  it('matches control components by wildcard', async () => {
+    const rule = 'jsx-a11y-x/label-has-associated-control';
+    const overlay = defineConfig(react, {
+      files: ['**/*.tsx'],
+      rules: { [rule]: ['error', { controlComponents: ['*Field'], assert: 'nesting' }] },
+    });
+    const labelling = (child: string) =>
+      `declare const ${child}: () => null;\nexport const Form = () => <label>Name<${child} /></label>;\n`;
+
+    await expect(lint(labelling('TextField'), 'sample.tsx', overlay)).resolves.not.toContain(rule);
+    await expect(lint(labelling('Spacer'), 'sample.tsx', overlay)).resolves.toContain(rule);
+  });
 });

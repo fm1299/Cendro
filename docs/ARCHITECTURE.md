@@ -43,7 +43,9 @@ the build order lives in [PLAN.md](PLAN.md).
 
 Local dev uses Docker Compose with postgres:17, redis:7, minio (plus a bucket-init container) and mailpit.
 Upstream MinIO stopped publishing images, so the MinIO containers use `cgr.dev/chainguard/minio`. PostgreSQL is
-published on port 5433, which leaves 5432 to a PostgreSQL installed on the host.
+published on port 5433, which leaves 5432 to a PostgreSQL installed on the host. The `full` profile also
+builds the API's image (`apps/api/Dockerfile`), migrates and seeds the database, and runs it. A deployment
+runs the same migrate and seed commands from that image before starting it.
 Production runs the web app on Vercel, the API and worker on Railway or Fly.io, Postgres on Neon, Redis
 alongside the API, object storage on Cloudflare R2, and mobile builds on EAS.
 
@@ -51,8 +53,9 @@ alongside the API, object storage on Cloudflare R2, and mobile builds on EAS.
 
 ## 2. Dependency rules
 
-These are enforced by `.dependency-cruiser.cjs` (`pnpm deps:check`, run in CI) and by ESLint
-`no-restricted-imports` where cruiser can't express a rule.
+These are enforced by `.dependency-cruiser.cjs` (`pnpm deps:check`, run in CI), and by ESLint
+(`eslint.boundaries.js`) for the two that are about what code does with an import: who writes to a table, and
+`clients-use-api-client`. `packages/config/test` shows each rule refusing a violation.
 
 ### 2.1 Workspace level
 | From | May import | Must not import |
@@ -73,6 +76,7 @@ infra/   ◀── used by repositories/services; imports nothing from modules/
 | Rule | Detail |
 |---|---|
 | `no-cross-module-internals` | `modules/A/**` may import `modules/B/index.ts`, never other files under `modules/B/**` |
+| `modules-through-index` | Code outside `modules/**`, such as `app.module.ts`, imports a module through its `index.ts` too |
 | `controllers-no-repositories` | `*.controller.ts` never imports `*.repository.ts` or `infra/db/**` |
 | `schema-only-in-repositories` | `infra/db/schema/**` is imported only by `*.repository.ts`, `infra/db/**`, seeds and migrations. Writes to a table happen only in the module that owns it (see §3 ownership). |
 | `pure-domain` | `modules/*/domain/**` imports only `@expenses/shared` and sibling domain files: no `@nestjs/*`, `drizzle-orm`, `infra/**` or Node I/O |
@@ -564,7 +568,7 @@ SyncResult = { opId; status: 'applied'|'merged'|'duplicate'|'deleted'|'rejected'
 | Method & path | Notes |
 |---|---|
 | 🔓 GET `/health` | Liveness: `{ status: 'ok' }` |
-| 🔓 GET `/health/ready` | Pings the DB and Redis. Returns 503 if either is down. |
+| 🔓 GET `/health/ready` | Readiness: pings the DB and Redis. Returns 503 if either fails or doesn't answer within 3 s. |
 | GET `/admin/ai-usage?from&to` (admin) | Aggregates from `ai_request_logs` |
 | PATCH `/admin/users/:id` (admin) | `{ status?, aiDailyRequestLimit? }` |
 | GET/PUT `/admin/default-categories` (admin) | FR-ADM-1 |

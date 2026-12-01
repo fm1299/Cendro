@@ -1,4 +1,5 @@
 /** The connection, without Nest, so that scripts and tests use the same setup as the app. */
+import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
@@ -18,4 +19,9 @@ export function createPool(connectionString: string): Pool {
 
 export function createDatabase(pool: Pool): Database {
   return drizzle(pool, { schema, casing: 'snake_case' });
+}
+
+/** Resolves when the database answers a query. */
+export async function pingDatabase(db: Database): Promise<void> {
+  await db.execute(sql`select 1`);
 }

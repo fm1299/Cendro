@@ -1,0 +1,24 @@
+# What `docker build` doesn't need to see. Secrets above all: nothing here may reach an image layer.
+**/.env
+**/.env.*
+!**/.env.example
+.claude/
+
+# Installed or built inside the image
+**/node_modules
+**/.pnpm-store
+**/dist
+**/.next
+**/.expo
+**/.turbo
+**/*.tsbuildinfo
+
+# Reports and everything else the build doesn't read
+**/coverage
+**/playwright-report
+**/test-results
+**/*.log
+.git
+.github
+docs
+apps/api/test
