@@ -187,13 +187,17 @@ return A's rows. A temporary deliberate scoping bug in `expenses.repository.ts` 
 also fails when a new id route isn't covered.
 
 ### 1.11 Boundaries, Docker image and CI
-- [ ] `.dependency-cruiser.cjs` (every rule in ARCHITECTURE §2)
-- [ ] `apps/api/Dockerfile` (multi-stage) and `.dockerignore`
-- [ ] `docker-compose.yml`: add `api` and `worker` services under the `full` profile
-- [ ] `.github/workflows/ci.yml`: install with cache → lint → typecheck → deps:check → test (coverage) →
-      test:int (Docker) → build → `pnpm audit --prod` and OSV-Scanner
-- [ ] `.github/dependabot.yml`
-- [ ] `.github/pull_request_template.md`
+- [x] `.dependency-cruiser.cjs` (every rule in ARCHITECTURE §2), and `eslint.boundaries.js` for the two it can't see
+- [x] `apps/api/Dockerfile` (multi-stage) and `.dockerignore`
+- [x] `docker-compose.yml`: add `api` and a one-shot `migrate` service under the `full` profile (`worker` moved to 4.1,
+      which creates its entrypoint)
+- [x] `/v1/health/ready` (moved here from 7.4, since the check below needs it)
+- [x] `.github/workflows/ci.yml`: install with cache → lint → typecheck → deps:check → test (coverage) →
+      test:int (Docker) → build, a second job that builds the image, starts it with compose against an empty database
+      and checks readiness, and a third for `pnpm audit --prod` and OSV-Scanner
+- [x] `.github/dependabot.yml`
+- [x] `.github/pull_request_template.md`
+- [ ] Open a pull request and see CI pass on GitHub
 
 **Verify:** CI passes on a PR. A test branch that imports `expenses.repository.ts` from `categories` fails
 `deps:check`. `docker compose --profile full up` serves `/v1/health/ready` with 200.
@@ -386,6 +390,7 @@ Manual: the new expense shows on the web.
 ### 4.1 Queue infrastructure and worker
 - [ ] `apps/api/src/infra/queue/queue.module.ts`, `queues.ts` (names and default job options), `dead-letter.ts`
 - [ ] `apps/api/src/worker.ts`
+- [ ] `docker-compose.yml`: add the `worker` service under the `full` profile
 - [ ] `apps/api/test/queue.int-spec.ts`
 
 **Verify:** a test job that always throws retries with backoff, then lands in `dead-letter`. With
@@ -661,10 +666,8 @@ DEMO_RESTRICTED, and the cleanup job removes expired sandboxes and their S3 obje
 
 ### 7.4 Observability
 - [ ] `apps/api/src/infra/sentry/sentry.ts`, `apps/web/sentry.client.config.ts`, `apps/web/sentry.server.config.ts`, `apps/mobile/src/lib/sentry.ts`
-- [ ] Add `/v1/health/ready` checks for the DB and Redis in `apps/api/src/modules/health/health.controller.ts`
 
-**Verify:** a thrown test error appears in Sentry with its `requestId` and without PII. Readiness returns 503
-when Redis is stopped.
+**Verify:** a thrown test error appears in Sentry with its `requestId` and without PII.
 
 ### 7.5 Deployment
 - [ ] `.github/workflows/deploy.yml` (on merge to `main`: run migrations, deploy the API and worker, Vercel picks up the web)

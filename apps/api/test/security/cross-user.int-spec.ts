@@ -260,6 +260,7 @@ const otherRoutes: Record<string, () => Promise<void>> = {
 /** Routes anyone may call. They take no id, and `auth.int-spec.ts` covers what they reveal. */
 const publicRoutes = [
   'GET /v1/health',
+  'GET /v1/health/ready',
   'POST /v1/auth/login',
   'POST /v1/auth/refresh',
   'POST /v1/auth/register',

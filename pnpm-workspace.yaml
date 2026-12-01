@@ -21,6 +21,12 @@ allowBuilds:
   # Prints a version warning, pulled in by testcontainers.
   protobufjs: false
 
+# Dependencies forced past a vulnerable version their parent still asks for. Remove each once the parent
+# catches up.
+overrides:
+  # GHSA-g3hv-75wg-m249. eslint-plugin-jsx-a11y-x 0.2.0 asks for ^10.
+  'eslint-plugin-jsx-a11y-x>minimatch': ^11.0.1
+
 minimumReleaseAgeExclude:
   - '@eslint-react/ast@5.30.7'
   - '@eslint-react/core@5.30.7'

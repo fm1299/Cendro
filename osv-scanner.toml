@@ -1,0 +1,28 @@
+# Advisories accepted for now. Each is in build or test tooling that isn't in the production image and is
+# never given input from outside the repository, and none has a fix that the package asking for it accepts.
+# They expire, so that someone looks again.
+
+[[IgnoredVulns]]
+id = "GHSA-67mh-4wv8-2f99"
+effectiveUntil = 2027-03-01
+reason = "esbuild 0.18, through drizzle-kit. The flaw is in its development server, which nothing starts."
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+effectiveUntil = 2027-03-01
+reason = "glob, through @nestjs/cli and testcontainers. A cancelled search keeps running."
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+effectiveUntil = 2027-03-01
+reason = "glob, through @nestjs/cli. Denial of service through search patterns, which are the repository's own."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+effectiveUntil = 2027-03-01
+reason = "minimatch, through @swc/cli and glob. Denial of service through patterns, which are the repository's own."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+effectiveUntil = 2027-03-01
+reason = "minimatch 9 and 10, through @swc/cli, glob and @nestjs/cli. Published 2026-12-01. minimatch.escape() can match more than its input; glob only re-exports it, and nothing here calls it on outside text."

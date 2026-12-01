@@ -1,4 +1,5 @@
 # Local development services. Start them with `pnpm dev:setup`.
+# `docker compose --profile full up --build` also builds the API's image and runs it against them.
 # The credentials are for local use only, and every port is bound to this machine.
 name: expenses
 
@@ -10,6 +11,21 @@ x-healthcheck: &healthcheck
   timeout: 5s
   retries: 20
   start_period: 10s
+
+# The API's image, run for local use. A deployment sets NODE_ENV=production and its own secret, which
+# production insists on.
+x-api: &api
+  profiles: [full]
+  image: expenses-api:local
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+  environment:
+    NODE_ENV: development
+    DATABASE_URL: postgresql://expenses:expenses-local@postgres:5432/expenses
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:-local-only-placeholder-secret-of-at-least-32-characters}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
 
 x-minio-credentials: &minio-credentials
   MINIO_ROOT_USER: expenses
@@ -84,6 +100,32 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ['CMD', '/mailpit', 'readyz']
+
+  # Brings the database up to date, then exits.
+  migrate:
+    <<: *api
+    command: ['sh', '-ec', 'node dist/infra/db/migrate.js && node dist/infra/db/seed/seed.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${API_PORT:-3001}:3001'
+    healthcheck:
+      <<: *healthcheck
+      # The image has no curl.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/v1/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 
 volumes:
   postgres-data:

@@ -19,6 +19,14 @@
       "outputs": ["coverage/**"]
     },
     "@expenses/config#test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.dependency-cruiser.cjs",
+        "$TURBO_ROOT$/eslint.config.js",
+        "$TURBO_ROOT$/eslint.boundaries.js",
+        "$TURBO_ROOT$/docs/ARCHITECTURE.md",
+        "$TURBO_ROOT$/apps/api/src/infra/db/schema/**"
+      ],
       "outputs": []
     },
     "test:int": {
