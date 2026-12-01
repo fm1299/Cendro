@@ -8,6 +8,11 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # Listed first, so that it wins. The NestJS packages are released together, and a major version of one
+      # doesn't work with the old version of another, so the major update is a single pull request.
+      nestjs-major:
+        patterns: ['@nestjs/*']
+        update-types: [major]
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
