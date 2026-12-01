@@ -197,7 +197,9 @@ also fails when a new id route isn't covered.
       and checks readiness, and a third for `pnpm audit --prod` and OSV-Scanner
 - [x] `.github/dependabot.yml`
 - [x] `.github/pull_request_template.md`
-- [ ] Open a pull request and see CI pass on GitHub
+- [x] Open a pull request and see CI pass on GitHub (#1: all three jobs passed. After the merge Dependabot opened
+      its first pull requests, so it works with the pnpm 12 lockfile; the NestJS major updates are grouped, since
+      they fail one by one)
 
 **Verify:** CI passes on a PR. A test branch that imports `expenses.repository.ts` from `categories` fails
 `deps:check`. `docker compose --profile full up` serves `/v1/health/ready` with 200.
