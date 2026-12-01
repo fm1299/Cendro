@@ -209,42 +209,46 @@ also fails when a new id route isn't covered.
 ## Phase 2: Web client
 
 ### 2.1 Typed API client
-- [ ] `packages/api-client/package.json`, `tsconfig.json`
-- [ ] `packages/api-client/src/client.ts` (`createApiClient({ baseUrl, getHeaders, onUnauthorized })`)
-- [ ] `packages/api-client/src/api-error.ts` (parse with `clientProblemDetailsSchema`, never the strict one, so a
+- [x] `packages/api-client/package.json`, `tsconfig.json`
+- [x] `packages/api-client/src/client.ts` (`createApiClient({ baseUrl, getHeaders, onUnauthorized })`)
+- [x] `packages/api-client/src/api-error.ts` (parse with `clientProblemDetailsSchema`, never the strict one, so a
       code added after a client was released becomes the generic `INTERNAL`; do the same wherever a response
       embeds a problem, such as sync results)
-- [ ] `packages/api-client/src/endpoints/auth.ts`, `me.ts`, `expenses.ts`, `categories.ts`, `tags.ts`
-- [ ] `packages/api-client/src/*.spec.ts`
+- [x] `packages/api-client/src/endpoints/auth.ts`, `me.ts`, `expenses.ts`, `categories.ts`, `tags.ts`
+- [x] `packages/api-client/src/*.spec.ts`
 
 **Verify:** the unit tests, using a mocked `fetch`, show request serialization, response parsing against the
 shared schemas, and problem+json becoming an `ApiError` with its `code`. A code the client doesn't know
 becomes `INTERNAL`.
 
 ### 2.2 Next.js shell, theme and i18n
-- [ ] `apps/web/package.json`, `next.config.ts`, `tsconfig.json`, `postcss.config.mjs`, `components.json`
-- [ ] `apps/web/src/app/layout.tsx`, `globals.css`, `providers.tsx` (TanStack Query, next-themes, next-intl)
-- [ ] `apps/web/src/i18n/request.ts`, `apps/web/messages/en.json` (including an `errors.<CODE>` key for each error code)
-- [ ] `apps/web/src/components/ui/*` (shadcn: button, input, select, dialog, table, toast, form, dropdown-menu)
-- [ ] `apps/web/src/components/theme-toggle.tsx`
-- [ ] `apps/web/src/lib/error-message.ts` (code → i18n key) and `error-message.spec.ts`
-- [ ] `apps/web/playwright.config.ts` and `apps/web/e2e/smoke.spec.ts`
+- [x] `apps/web/package.json`, `next.config.ts`, `tsconfig.json`, `postcss.config.mjs`, `components.json`
+- [x] `apps/web/src/app/layout.tsx`, `globals.css`, `providers.tsx` (TanStack Query, next-themes, next-intl)
+- [x] `apps/web/src/i18n/request.ts`, `apps/web/messages/en.json` (including an `errors.<CODE>` key for each error code)
+- [x] `apps/web/src/components/ui/*` (shadcn: button, input, select, dialog, table, toast, form, dropdown-menu).
+      `select` is the browser's own `<select>`: Radix's hides the rest of the page while open, which axe reports as
+      `aria-hidden-focus`. The dropdown menu is not modal for the same reason
+- [x] `apps/web/src/components/theme-toggle.tsx`
+- [x] `apps/web/src/lib/error-message.ts` (code → i18n key) and `error-message.spec.ts`
+- [x] `apps/web/playwright.config.ts` and `apps/web/e2e/smoke.spec.ts`
 
 **Verify:** `pnpm --filter @expenses/web build` succeeds. The Playwright smoke test loads `/`, toggles the dark
 theme, and finds no axe violations.
 
 ### 2.3 BFF proxy and authentication pages
-- [ ] `apps/web/src/server/session.ts` (cookie read/write, `server-only`)
-- [ ] `apps/web/src/server/csrf.ts` and `csrf.spec.ts`
-- [ ] `apps/web/src/server/api-proxy.ts` (forward with Bearer, refresh-once on TOKEN_EXPIRED) and `api-proxy.spec.ts`
-- [ ] `apps/web/src/app/api/[...path]/route.ts`
-- [ ] `apps/web/src/app/api/auth/login/route.ts`, `register/route.ts`, `logout/route.ts`, `demo/route.ts`
-- [ ] Give the API the browser's address for its rate limits (the open item in ARCHITECTURE §6)
-- [ ] `apps/web/src/middleware.ts` (redirects unauthenticated users away from `(app)` routes)
-- [ ] `apps/web/src/app/(auth)/layout.tsx`, `login/page.tsx`, `register/page.tsx`
-- [ ] `apps/web/src/features/auth/login-form.tsx` and `register-form.tsx`
-- [ ] `apps/web/src/lib/api.ts` (api-client configured for `/api`)
-- [ ] `apps/web/e2e/auth.spec.ts`
+- [x] `apps/web/src/server/session.ts` (cookie read/write, `server-only`)
+- [x] `apps/web/src/server/csrf.ts` and `csrf.spec.ts`
+- [x] `apps/web/src/server/api-proxy.ts` (forward with Bearer, refresh-once on TOKEN_EXPIRED) and `api-proxy.spec.ts`
+- [x] `apps/web/src/app/api/[...path]/route.ts`
+- [x] `apps/web/src/app/api/auth/login/route.ts`, `register/route.ts`, `logout/route.ts`, `demo/route.ts`
+- [x] Give the API the browser's address for its rate limits (the open item in ARCHITECTURE §6): the BFF signs it
+      with `BFF_SECRET`, and `apps/api/src/common/throttling/bff-client-address.ts` checks it
+- [x] `apps/web/src/proxy.ts` (redirects unauthenticated users away from `(app)` routes, and sets the CSP with a
+      nonce; Next.js 16 renamed `middleware.ts` to `proxy.ts`)
+- [x] `apps/web/src/app/(auth)/layout.tsx`, `login/page.tsx`, `register/page.tsx`
+- [x] `apps/web/src/features/auth/login-form.tsx` and `register-form.tsx`
+- [x] `apps/web/src/lib/api.ts` (api-client configured for `/api`)
+- [x] `apps/web/e2e/auth.spec.ts`
 
 **Verify:**
 - Unit tests: the proxy refreshes once and retries; it rejects a missing `Origin` or `X-Requested-With`; tokens
@@ -252,24 +256,24 @@ theme, and finds no axe violations.
 - E2E: register → dashboard → logout → login. Cookies are httpOnly and `document.cookie` has no tokens.
 
 ### 2.4 App layout and expense list
-- [ ] `apps/web/src/app/(app)/layout.tsx` (sidebar navigation, user menu)
-- [ ] `apps/web/src/app/(app)/expenses/page.tsx`
-- [ ] `apps/web/src/features/expenses/use-expenses.ts` (infinite query)
-- [ ] `apps/web/src/features/expenses/expense-table.tsx`
-- [ ] `apps/web/src/features/expenses/expense-filters.tsx` (filters synced with URL search params)
-- [ ] `apps/web/src/components/money.tsx` (formatting via shared money)
-- [ ] `apps/web/e2e/expenses-list.spec.ts`
+- [x] `apps/web/src/app/(app)/layout.tsx` (sidebar navigation, user menu)
+- [x] `apps/web/src/app/(app)/expenses/page.tsx`
+- [x] `apps/web/src/features/expenses/use-expenses.ts` (infinite query)
+- [x] `apps/web/src/features/expenses/expense-table.tsx`
+- [x] `apps/web/src/features/expenses/expense-filters.tsx` (filters synced with URL search params)
+- [x] `apps/web/src/components/money.tsx` (formatting via shared money)
+- [x] `apps/web/e2e/expenses-list.spec.ts`
 
 **Verify:** E2E with a seeded user: filtering by date, category and amount narrows the rows, "load more" pages
 through the results, and the filters survive a reload.
 
 ### 2.5 Expense create, edit and delete
-- [ ] `apps/web/src/features/expenses/expense-form.tsx` (React Hook Form + the shared `CreateExpense` schema;
+- [x] `apps/web/src/features/expenses/expense-form.tsx` (React Hook Form + the shared `CreateExpense` schema;
       the id is generated with `uuidv7`)
-- [ ] `apps/web/src/components/money-input.tsx` and `money-input.spec.tsx`
-- [ ] `apps/web/src/app/(app)/expenses/new/page.tsx` and `[id]/page.tsx`
-- [ ] `apps/web/src/features/expenses/delete-expense-dialog.tsx`
-- [ ] `apps/web/e2e/expense-crud.spec.ts`
+- [x] `apps/web/src/components/money-input.tsx` and `money-input.spec.tsx`
+- [x] `apps/web/src/app/(app)/expenses/new/page.tsx` and `[id]/page.tsx`
+- [x] `apps/web/src/features/expenses/delete-expense-dialog.tsx`
+- [x] `apps/web/e2e/expense-crud.spec.ts`
 
 **Verify:**
 - Unit: typing `"12.3"` in EUR gives 1230, and JPY rejects decimals.
@@ -277,22 +281,22 @@ through the results, and the filters survive a reload.
   A VERSION_CONFLICT shows the localized message.
 
 ### 2.6 Categories and tags management
-- [ ] `apps/web/src/app/(app)/categories/page.tsx`
-- [ ] `apps/web/src/features/categories/category-list.tsx`, `category-form.tsx` (color picker)
-- [ ] `apps/web/src/features/tags/tag-manager.tsx`
-- [ ] `apps/web/e2e/categories.spec.ts`
+- [x] `apps/web/src/app/(app)/categories/page.tsx`
+- [x] `apps/web/src/features/categories/category-list.tsx`, `category-form.tsx` (color picker)
+- [x] `apps/web/src/features/tags/tag-manager.tsx`
+- [x] `apps/web/e2e/categories.spec.ts`
 
 **Verify:** E2E: create, rename and archive a category. An archived category is hidden from the expense form
 but still shows on existing expenses.
 
 ### 2.7 Monthly summary (API and dashboard)
-- [ ] `packages/shared/src/contracts/report.ts`
-- [ ] `apps/api/src/modules/reports/reports.module.ts`, `reports.controller.ts`, `reports.service.ts`,
+- [x] `packages/shared/src/contracts/report.ts`
+- [x] `apps/api/src/modules/reports/reports.module.ts`, `reports.controller.ts`, `reports.service.ts`,
       `reports.repository.ts` (SQL)
-- [ ] `apps/api/test/reports.int-spec.ts`
-- [ ] `apps/web/src/app/(app)/dashboard/page.tsx`
-- [ ] `apps/web/src/features/reports/summary-cards.tsx` and `category-breakdown.tsx` (Recharts donut + accessible table)
-- [ ] `packages/api-client/src/endpoints/reports.ts`
+- [x] `apps/api/test/reports.int-spec.ts`
+- [x] `apps/web/src/app/(app)/dashboard/page.tsx`
+- [x] `apps/web/src/features/reports/summary-cards.tsx` and `category-breakdown.tsx` (Recharts donut + accessible table)
+- [x] `packages/api-client/src/endpoints/reports.ts`
 
 **Verify:**
 - Integration: the summary totals equal a hand-written SQL `SUM` on fixtures. Deleted rows are excluded and
@@ -300,20 +304,23 @@ but still shows on existing expenses.
 - E2E: the dashboard shows the correct total for the seeded month.
 
 ### 2.8 CSV export
-- [ ] `apps/api/src/modules/expenses/csv/csv-export.ts` (streaming, formula-injection escaping) and `csv-export.spec.ts`
-- [ ] Add the `GET /v1/expenses/export.csv` handler to `apps/api/src/modules/expenses/expenses.controller.ts`
-- [ ] `apps/web/src/features/expenses/export-button.tsx`
-- [ ] `apps/api/test/expenses-export.int-spec.ts`
+- [x] `apps/api/src/modules/expenses/csv/csv-export.ts` (streaming, formula-injection escaping) and `csv-export.spec.ts`
+- [x] Add the `GET /v1/expenses/export.csv` handler to `apps/api/src/modules/expenses/expenses.controller.ts`
+- [x] `apps/web/src/features/expenses/export-button.tsx`
+- [x] `apps/api/test/expenses-export.int-spec.ts`
 
 **Verify:**
 - Unit: `=SUM(A1)` is exported as `'=SUM(A1)`, and quotes and newlines are escaped.
 - Integration: the export respects filters and streams 10k rows with constant memory.
 
 ### 2.9 Settings, data export and account deletion
-- [ ] `apps/api/src/modules/users/me-export.service.ts` (streamed JSON); add `PATCH /me`, `DELETE /me` and `GET /me/export` to `me.controller.ts`
-- [ ] `apps/api/test/me.int-spec.ts`
-- [ ] `apps/web/src/app/(app)/settings/page.tsx`
-- [ ] `apps/web/src/features/settings/profile-form.tsx` (currency, time zone, thresholds) and `danger-zone.tsx`
+- [x] `PATCH /me` in `apps/api/src/modules/users/me.controller.ts`. `DELETE /me` is in `apps/api/src/modules/auth/account.controller.ts`,
+      since it checks the password and the users module can't import auth. `GET /me/export` is in the reports module
+      (`data-export.controller.ts`, `data-export.service.ts`, `domain/data-export.ts`), which may read every kind of
+      record, and not in users, which can't import the modules that own them
+- [x] `apps/api/test/me.int-spec.ts`
+- [x] `apps/web/src/app/(app)/settings/page.tsx`
+- [x] `apps/web/src/features/settings/profile-form.tsx` (currency, time zone, thresholds) and `danger-zone.tsx`
 
 **Verify:**
 - Integration: after `DELETE /me` with the correct password, every user-owned table has 0 rows for that user; a
@@ -321,16 +328,16 @@ but still shows on existing expenses.
 - E2E: change the time zone, delete the account, and get redirected to login.
 
 ### 2.10 Password reset by email
-- [ ] `apps/api/src/infra/mail/mailer.port.ts`, `resend.mailer.ts`, `smtp.mailer.ts` (Mailpit), `mail.module.ts`
-- [ ] `apps/api/src/modules/auth/password-reset.service.ts`, `password-reset.repository.ts`
-- [ ] `apps/api/test/password-reset.int-spec.ts`
-- [ ] `apps/web/src/app/(auth)/forgot-password/page.tsx` and `reset-password/page.tsx`
+- [x] `apps/api/src/infra/mail/mailer.port.ts`, `resend.mailer.ts`, `smtp.mailer.ts` (Mailpit), `mail.module.ts`
+- [x] `apps/api/src/modules/auth/password-reset.service.ts`, `password-reset.repository.ts`
+- [x] `apps/api/test/password-reset.int-spec.ts`
+- [x] `apps/web/src/app/(auth)/forgot-password/page.tsx` and `reset-password/page.tsx`
 
 **Verify:** integration (reading the email from Mailpit's API): a request sends the email, the token resets the
 password, a used or expired token is rejected, every session is revoked, and an unknown email still returns 202.
 
 ### 2.11 Web accessibility gate
-- [ ] `apps/web/e2e/a11y.spec.ts` (`@axe-core/playwright` on login, dashboard, the expense list, the expense
+- [x] `apps/web/e2e/a11y.spec.ts` (`@axe-core/playwright` on login, dashboard, the expense list, the expense
       form and settings, in light and dark themes)
 
 **Verify:** zero serious or critical axe violations, and every core flow works with the keyboard alone

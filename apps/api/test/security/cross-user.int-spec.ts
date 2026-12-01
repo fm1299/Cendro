@@ -9,6 +9,7 @@ import {
   expenseSchema,
   meSchema,
   pageSchema,
+  reportSummarySchema,
   type Tag,
   tagSchema,
 } from '@expenses/shared';
@@ -148,6 +149,65 @@ const otherRoutes: Record<string, () => Promise<void>> = {
     await expectNothingOfAlices(response.body);
   },
 
+  'PATCH /v1/me': async () => {
+    const before = await snapshot(alice.user.id);
+    const hers = await alice.user.get('/me').expect(200);
+
+    const response = await bob.user
+      .patch('/me', { timeZone: 'Europe/Madrid', defaultCurrency: 'EUR', budgetThresholds: [10] })
+      .expect(200);
+
+    expect(meSchema.parse(response.body).id).toBe(bob.user.id);
+    await expectNothingOfAlices(response.body);
+    expect((await alice.user.get('/me').expect(200)).body).toEqual(hers.body);
+    expect(await snapshot(alice.user.id)).toEqual(before);
+  },
+
+  'DELETE /v1/me': async () => {
+    const before = await snapshot(alice.user.id);
+
+    await bob.user.delete('/me', { password: 'correct horse battery' }).expect(204);
+
+    expect(await snapshot(alice.user.id)).toEqual(before);
+    await alice.user.get('/me').expect(200);
+    await alice.user.get(`/expenses/${alice.expense.id}`).expect(200);
+  },
+
+  'GET /v1/me/export': async () => {
+    const response = await bob.user.get('/me/export').buffer(true).expect(200);
+
+    expect(response.text).toContain(bob.expense.id);
+    await expectNothingOfAlices(response.text);
+  },
+
+  'GET /v1/expenses/export.csv': async () => {
+    // Filters that find Alice's expense for her, so that finding nothing for Bob means something.
+    const aimedAtAlice = [
+      '',
+      `?categoryId=${alice.category.id}`,
+      `?tagId=${alice.tag.id}`,
+      `?q=${SECRETS.alice}`,
+    ];
+    for (const query of aimedAtAlice) {
+      const response = await bob.user.get(`/expenses/export.csv${query}`).buffer(true).expect(200);
+
+      await expectNothingOfAlices(response.text);
+      // The header, and his own two expenses with no filter or none of them with one that fits only Alice's.
+      const lines = response.text.split('\r\n').filter(Boolean);
+      expect(lines).toHaveLength(query === '' ? 3 : 1);
+    }
+  },
+
+  'GET /v1/reports/summary': async () => {
+    const response = await bob.user.get('/reports/summary?month=2026-06').expect(200);
+
+    const summary = reportSummarySchema.parse(response.body);
+    // Both users spent in June, so a total of Alice's too would be twice his own.
+    expect(summary.totalMinor).toBe(bob.expense.amountMinor);
+    expect(summary.byCategory.map(({ categoryId }) => categoryId)).toEqual([bob.category.id]);
+    await expectNothingOfAlices(response.body);
+  },
+
   'GET /v1/categories': async () => {
     for (const query of ['', '?includeArchived=true']) {
       const response = await bob.user.get(`/categories${query}`).expect(200);
@@ -262,6 +322,8 @@ const publicRoutes = [
   'GET /v1/health',
   'GET /v1/health/ready',
   'POST /v1/auth/login',
+  'POST /v1/auth/password/forgot',
+  'POST /v1/auth/password/reset',
   'POST /v1/auth/refresh',
   'POST /v1/auth/register',
 ];

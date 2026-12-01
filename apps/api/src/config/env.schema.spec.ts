@@ -18,6 +18,9 @@ describe('parseEnv', () => {
       LOG_LEVEL: 'info',
       ...required,
       TRUST_PROXY: 0,
+      APP_ORIGIN: 'http://localhost:3000',
+      MAIL_FROM: 'Expenses <no-reply@expenses.localhost>',
+      SMTP_PORT: 1025,
     });
   });
 
@@ -51,15 +54,53 @@ describe('parseEnv', () => {
     expect(() => parse({ REDIS_URL: url })).toThrow('REDIS_URL');
   });
 
-  it.each(['JWT_SECRET', 'JWT_SECRET_PREVIOUS'])('wants at least 32 characters in %s', (name) => {
-    expect(() => parse({ [name]: 's'.repeat(31) })).toThrow(name);
-  });
+  it.each(['JWT_SECRET', 'JWT_SECRET_PREVIOUS', 'BFF_SECRET'])(
+    'wants at least 32 characters in %s',
+    (name) => {
+      expect(() => parse({ [name]: 's'.repeat(31) })).toThrow(name);
+    },
+  );
 
   it('refuses the placeholder secret in production only', () => {
     const placeholder = { JWT_SECRET: 'local-only-placeholder-secret-of-at-least-32-characters' };
 
     expect(parse(placeholder).JWT_SECRET).toBe(placeholder.JWT_SECRET);
     expect(() => parse({ ...placeholder, NODE_ENV: 'production' })).toThrow('JWT_SECRET');
+  });
+
+  it('refuses the placeholder BFF secret in production only', () => {
+    const placeholder = { BFF_SECRET: 'local-only-placeholder-bff-secret-of-at-least-32-characters' };
+
+    expect(parse(placeholder).BFF_SECRET).toBe(placeholder.BFF_SECRET);
+    expect(() => parse({ ...placeholder, NODE_ENV: 'production' })).toThrow('BFF_SECRET');
+    const configured = { NODE_ENV: 'production', RESEND_API_KEY: 're_123' };
+    expect(parse({ ...configured, BFF_SECRET: 'b'.repeat(32) }).BFF_SECRET).toBe('b'.repeat(32));
+  });
+
+  it('needs a way to send email in production', () => {
+    const production = { NODE_ENV: 'production' };
+
+    expect(() => parse(production)).toThrow('RESEND_API_KEY');
+    expect(parse({ ...production, RESEND_API_KEY: 're_123' }).RESEND_API_KEY).toBe('re_123');
+    expect(parse({ ...production, SMTP_HOST: 'smtp.example.com' }).SMTP_HOST).toBe('smtp.example.com');
+  });
+
+  it('reads the address of the web app and the mail settings', () => {
+    const env = parse({
+      APP_ORIGIN: 'https://app.example.com',
+      MAIL_FROM: 'Support <help@example.com>',
+      SMTP_HOST: '127.0.0.1',
+      SMTP_PORT: '2525',
+    });
+
+    expect(env).toMatchObject({
+      APP_ORIGIN: 'https://app.example.com',
+      MAIL_FROM: 'Support <help@example.com>',
+      SMTP_HOST: '127.0.0.1',
+      SMTP_PORT: 2525,
+    });
+    expect(() => parse({ APP_ORIGIN: 'app.example.com' })).toThrow('APP_ORIGIN');
+    expect(() => parse({ SMTP_PORT: '0' })).toThrow('SMTP_PORT');
   });
 
   it('reads the number of trusted proxies', () => {

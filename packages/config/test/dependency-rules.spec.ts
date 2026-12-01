@@ -69,6 +69,12 @@ const files: Record<string, string[]> = {
   'apps/web/src/features/tags/index.ts': [],
   'apps/web/src/features/expenses/list.ts': [],
   'apps/web/src/features/auth/form.ts': ['../tags', '../expenses/list', '../../server/session'],
+  // Through the `@/` alias that the web app's tsconfig.json defines.
+  'apps/web/src/features/auth/aliased.ts': [
+    '@/server/session',
+    '@/features/expenses/list',
+    '@/features/tags',
+  ],
 
   // Mobile
   'apps/mobile/src/db/client.ts': [],
@@ -133,6 +139,16 @@ const refused: [string, string, string][] = [
   ['web-server-only', 'apps/web/src/server/unmarked.ts', 'apps/web/src/server/unmarked.ts'],
   ['web-server-used-by-the-server', 'apps/web/src/features/auth/form.ts', 'apps/web/src/server/session.ts'],
   ['web-features-isolated', 'apps/web/src/features/auth/form.ts', 'apps/web/src/features/expenses/list.ts'],
+  [
+    'web-server-used-by-the-server',
+    'apps/web/src/features/auth/aliased.ts',
+    'apps/web/src/server/session.ts',
+  ],
+  [
+    'web-features-isolated',
+    'apps/web/src/features/auth/aliased.ts',
+    'apps/web/src/features/expenses/list.ts',
+  ],
   ['mobile-db-access', 'apps/mobile/src/features/expenses/screen.ts', 'apps/mobile/src/db/client.ts'],
 ];
 
@@ -149,6 +165,11 @@ beforeAll(async () => {
   for (const [path, imports] of Object.entries(files)) {
     write(workspace, path, [...imports.map((name) => `import '${name}';`), 'export {};', ''].join('\n'));
   }
+  write(
+    workspace,
+    'apps/web/tsconfig.json',
+    JSON.stringify({ compilerOptions: { baseUrl: '.', paths: { '@/*': ['./src/*'] } } }),
+  );
   for (const name of installed) {
     write(workspace, `node_modules/${name}/package.json`, JSON.stringify({ name, main: 'index.js' }));
     write(workspace, module(name), '');
@@ -158,6 +179,7 @@ beforeAll(async () => {
     ['apps', 'packages'],
     {
       ...config.options,
+      tsConfig: { fileName: join(workspace, 'apps/web/tsconfig.json') },
       ruleSet: { forbidden: config.forbidden, required: config.required },
       validate: true,
       baseDir: workspace,

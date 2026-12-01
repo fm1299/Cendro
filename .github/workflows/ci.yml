@@ -42,6 +42,32 @@ jobs:
       - run: pnpm test:int
       - run: pnpm build
 
+  # The browser tests drive the built web app and the API against the services of local development, with the
+  # accessibility checks. They are apart from the checks, since they need a browser and take longer.
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The API is started from its build, and the web app builds itself.
+      - run: pnpm exec turbo run build --filter=@expenses/api...
+      # PostgreSQL, Redis, MinIO and Mailpit, migrated and seeded, as a developer would have them.
+      - run: pnpm dev:setup
+      - run: pnpm --filter @expenses/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - name: Container logs
+        if: ${{ failure() }}
+        run: docker compose logs
+
   # The image the API ships as, started against an empty database.
   image:
     name: Docker image

@@ -9,6 +9,7 @@ import {
   refreshTokenRequestSchema,
   registerRequestSchema,
   resetPasswordRequestSchema,
+  sessionResponseSchema,
 } from './auth.js';
 
 const failedPaths = (schema: z.ZodType, value: unknown) =>
@@ -95,11 +96,16 @@ describe('token and password reset schemas', () => {
   it('accepts valid bodies', () => {
     expect(authResponseSchema.parse({ user, tokens })).toEqual({ user, tokens });
     expect(refreshResponseSchema.parse({ tokens })).toEqual({ tokens });
+    expect(sessionResponseSchema.parse({ user })).toEqual({ user });
     expect(refreshTokenRequestSchema.safeParse({ refreshToken: 'refresh' }).success).toBe(true);
     expect(forgotPasswordRequestSchema.safeParse({ email: register.email }).success).toBe(true);
     expect(resetPasswordRequestSchema.safeParse({ token: 't', newPassword: register.password }).success).toBe(
       true,
     );
+  });
+
+  it('drops tokens from a session response', () => {
+    expect(sessionResponseSchema.parse({ user, tokens })).toEqual({ user });
   });
 
   it('points at the bad field', () => {

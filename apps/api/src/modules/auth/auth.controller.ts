@@ -1,14 +1,17 @@
 import {
   type AuthResponse,
   authResponseSchema,
+  forgotPasswordRequestSchema,
   loginRequestSchema,
   type RefreshResponse,
   refreshResponseSchema,
   refreshTokenRequestSchema,
   registerRequestSchema,
+  resetPasswordRequestSchema,
 } from '@expenses/shared';
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -21,17 +24,23 @@ import { type AuthenticatedUser, CurrentUser } from '../../common/context/curren
 import { Public } from '../../common/context/public.decorator';
 import { AuthRateLimit } from '../../common/throttling/rate-limit.decorator';
 import { AuthService } from './auth.service';
+import { PasswordResetService } from './password-reset.service';
 
 class RegisterDto extends createZodDto(registerRequestSchema) {}
 class LoginDto extends createZodDto(loginRequestSchema) {}
 class RefreshTokenDto extends createZodDto(refreshTokenRequestSchema) {}
+class ForgotPasswordDto extends createZodDto(forgotPasswordRequestSchema) {}
+class ResetPasswordDto extends createZodDto(resetPasswordRequestSchema) {}
 class AuthResponseDto extends createZodDto(authResponseSchema) {}
 class RefreshResponseDto extends createZodDto(refreshResponseSchema) {}
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
+  ) {}
 
   @Public()
   @AuthRateLimit()
@@ -65,5 +74,24 @@ export class AuthController {
   @ApiNoContentResponse()
   logout(@CurrentUser() user: AuthenticatedUser, @Body() body: RefreshTokenDto): Promise<void> {
     return this.auth.logout(user.id, body.refreshToken);
+  }
+
+  /** Always 202, whether or not there is an account, so that it can't be used to find out who has one. */
+  @Public()
+  @AuthRateLimit()
+  @Post('password/forgot')
+  @HttpCode(202)
+  @ApiAcceptedResponse()
+  async forgotPassword(@Body() body: ForgotPasswordDto): Promise<void> {
+    await this.passwordReset.request(body.email);
+  }
+
+  @Public()
+  @AuthRateLimit()
+  @Post('password/reset')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  resetPassword(@Body() body: ResetPasswordDto): Promise<void> {
+    return this.passwordReset.reset(body.token, body.newPassword);
   }
 }

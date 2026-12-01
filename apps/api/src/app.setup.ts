@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 
 import { requestIdMiddleware } from './common/context/request-id.middleware';
+import { bffClientAddress } from './common/throttling/bff-client-address';
 import { ENV } from './config/config.module';
 import type { Env } from './config/env.schema';
 import { setupOpenApi } from './openapi';
@@ -21,7 +22,11 @@ export function configureApp(app: NestExpressApplication): void {
   app.use(requestIdMiddleware);
   app.use(helmet());
   // Decides which address `req.ip` is, and so who a rate limit counts.
-  app.set('trust proxy', app.get<Env>(ENV).TRUST_PROXY);
+  const { TRUST_PROXY, BFF_SECRET } = app.get<Env>(ENV);
+  app.set('trust proxy', TRUST_PROXY);
+  if (BFF_SECRET) {
+    app.use(bffClientAddress(BFF_SECRET));
+  }
   app.setGlobalPrefix('v1');
   app.enableShutdownHooks();
   setupOpenApi(app);

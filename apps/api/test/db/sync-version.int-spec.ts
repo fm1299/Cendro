@@ -86,6 +86,6 @@ describe('bumpVersion', () => {
   });
 
   it('fails for a user without sync state', async () => {
-    await expect(bump(uuidv7())).rejects.toThrow('No sync state');
+    await expect(bump(uuidv7())).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
 });

@@ -7,6 +7,8 @@ engineStrict: true
 
 # Install scripts that are deliberately not run.
 allowBuilds:
+  # Falls back to compiling only on a platform without a prebuilt binary, which an optional dependency installs.
+  '@parcel/watcher': false
   # Install-time analytics, pulled in by swagger-ui-dist.
   '@scarf/scarf': false
   # Only falls back to WebAssembly when no native binary was installed.
@@ -41,3 +43,8 @@ minimumReleaseAgeExclude:
   - eslint-plugin-react-rsc@5.30.7
   - eslint-plugin-react-web-api@5.30.7
   - eslint-plugin-react-x@5.30.7
+  - '@playwright/test@1.65.2'
+  - lucide-react@1.85.0
+  - playwright-core@1.65.2
+  - playwright@1.65.2
+  - tailwind-merge@3.7.2

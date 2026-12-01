@@ -26,6 +26,9 @@ x-api: &api
     REDIS_URL: redis://redis:6379
     JWT_SECRET: ${JWT_SECRET:-local-only-placeholder-secret-of-at-least-32-characters}
     LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Where the emails of local development end up, to be read at http://localhost:8025.
+    SMTP_HOST: mailpit
+    SMTP_PORT: 1025
 
 x-minio-credentials: &minio-credentials
   MINIO_ROOT_USER: expenses

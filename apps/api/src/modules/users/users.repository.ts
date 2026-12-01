@@ -11,6 +11,14 @@ export type NewUser = Pick<UserAccount, 'email' | 'passwordHash' | 'defaultCurre
   locale?: string;
 };
 
+/** What the account's owner can change, as columns. */
+export type AccountChanges = Partial<
+  Pick<
+    UserAccount,
+    'defaultCurrency' | 'timeZone' | 'locale' | 'budgetThresholds' | 'aiEnabled' | 'aiConsentAt'
+  >
+>;
+
 const columns = {
   id: users.id,
   email: users.email,
@@ -47,6 +55,31 @@ export class UsersRepository {
       }
       throw error;
     }
+  }
+
+  /** Changes the account's settings. Gives null when there is no such account. */
+  async update(userId: string, changes: AccountChanges): Promise<UserAccount | null> {
+    if (Object.keys(changes).length === 0) {
+      return this.findById(userId);
+    }
+    const [user] = await this.db.update(users).set(changes).where(eq(users.id, userId)).returning(columns);
+    return user ?? null;
+  }
+
+  /** Replaces the password. The argument is the Argon2id hash, never the password. */
+  async setPasswordHash(userId: string, hash: string): Promise<boolean> {
+    const changed = await this.db
+      .update(users)
+      .set({ passwordHash: hash })
+      .where(eq(users.id, userId))
+      .returning({ id: users.id });
+    return changed.length > 0;
+  }
+
+  /** Removes the account. Everything the user owns goes with it, by the foreign keys' cascade. */
+  async delete(userId: string): Promise<boolean> {
+    const removed = await this.db.delete(users).where(eq(users.id, userId)).returning({ id: users.id });
+    return removed.length > 0;
   }
 
   findById(userId: string): Promise<UserAccount | null> {

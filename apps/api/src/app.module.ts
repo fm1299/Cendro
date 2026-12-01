@@ -12,11 +12,13 @@ import { parseJsonBody, requireJsonContentType } from './common/validation/json-
 import { ZodValidationPipe } from './common/validation/zod-validation.pipe';
 import { ConfigModule } from './config/config.module';
 import { DbModule } from './infra/db/db.module';
+import { MailModule } from './infra/mail/mail.module';
 import { REDIS, RedisModule } from './infra/redis/redis.module';
 import { AuthModule, JwtAuthGuard, RolesGuard } from './modules/auth';
 import { CategoriesModule } from './modules/categories';
 import { ExpensesModule } from './modules/expenses';
 import { HealthModule } from './modules/health';
+import { ReportsModule } from './modules/reports';
 import { TagsModule } from './modules/tags';
 import { UsersModule } from './modules/users';
 
@@ -26,6 +28,7 @@ import { UsersModule } from './modules/users';
     LoggerModule,
     DbModule,
     RedisModule,
+    MailModule,
     EventEmitterModule.forRoot(),
     ThrottlerModule.forRootAsync({
       inject: [REDIS],
@@ -36,6 +39,7 @@ import { UsersModule } from './modules/users';
     CategoriesModule,
     TagsModule,
     ExpensesModule,
+    ReportsModule,
     HealthModule,
   ],
   providers: [

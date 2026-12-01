@@ -5,8 +5,11 @@
 export const DOMAIN_EVENTS = {
   /** An account was created. */
   userRegistered: 'user.registered',
+  /** An account was deleted, with everything it owned in the database. What lives elsewhere is left to clear. */
+  userDeleted: 'user.deleted',
 } as const;
 
 export type DomainEventPayloads = {
   [DOMAIN_EVENTS.userRegistered]: { userId: string };
+  [DOMAIN_EVENTS.userDeleted]: { userId: string };
 };

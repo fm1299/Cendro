@@ -180,6 +180,8 @@ module.exports = {
   options: {
     // Type-only imports are dependencies too.
     tsPreCompilationDeps: true,
+    // Resolves the web app's `@/` imports. Nothing else in the workspace uses a path alias.
+    tsConfig: { fileName: 'apps/web/tsconfig.json' },
     doNotFollow: { path: '(^|/)(node_modules|dist)(/|$)' },
     exclude: { path: '(^|/)(coverage|\\.turbo|\\.next|\\.expo)(/|$)' },
     enhancedResolveOptions: {

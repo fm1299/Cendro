@@ -40,6 +40,11 @@ export const authResponseSchema = z.object({
   tokens: tokensSchema,
 });
 
+/** What the web app's server answers to a sign-in: the tokens stay in cookies and never reach the browser. */
+export const sessionResponseSchema = z.object({
+  user: meSchema,
+});
+
 /** The body of both refresh and logout. */
 export const refreshTokenRequestSchema = z.object({
   refreshToken: z.string().min(1),
@@ -62,6 +67,7 @@ export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 export type Tokens = z.infer<typeof tokensSchema>;
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 export type RefreshTokenRequest = z.infer<typeof refreshTokenRequestSchema>;
 export type RefreshResponse = z.infer<typeof refreshResponseSchema>;
 export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;

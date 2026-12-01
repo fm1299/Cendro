@@ -23,11 +23,19 @@ export type TestUser = {
   get: (path: string) => request.Test;
   post: (path: string, body?: object) => request.Test;
   patch: (path: string, body: object) => request.Test;
-  delete: (path: string) => request.Test;
+  delete: (path: string, body?: object) => request.Test;
 };
 
-/** `redisDatabase` is the file's own, because `reset` empties it. */
-export async function createTestApi({ redisDatabase }: { redisDatabase: number }) {
+/**
+ * `redisDatabase` is the file's own, because `reset` empties it. `env` adds settings the app is configured with.
+ */
+export async function createTestApi({
+  redisDatabase,
+  env = {},
+}: {
+  redisDatabase: number;
+  env?: Record<string, string>;
+}) {
   const database = await createTestDatabase();
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ENV)
@@ -36,6 +44,9 @@ export async function createTestApi({ redisDatabase }: { redisDatabase: number }
         LOG_LEVEL: 'silent',
         DATABASE_URL: database.url,
         REDIS_URL: `${inject('redisUrl')}/${redisDatabase}`,
+        SMTP_HOST: inject('smtpHost'),
+        SMTP_PORT: String(inject('smtpPort')),
+        ...env,
       }),
     )
     .compile();
@@ -65,7 +76,10 @@ export async function createTestApi({ redisDatabase }: { redisDatabase: number }
       get: (path) => as(api().get(`/v1${path}`)),
       post: (path, body) => as(api().post(`/v1${path}`)).send(body),
       patch: (path, body) => as(api().patch(`/v1${path}`)).send(body),
-      delete: (path) => as(api().delete(`/v1${path}`)),
+      delete: (path, body) => {
+        const call = as(api().delete(`/v1${path}`));
+        return body ? call.send(body) : call;
+      },
     };
   }
 

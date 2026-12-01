@@ -65,6 +65,21 @@ export class AuthService {
     return this.issueTokens(user, refreshed);
   }
 
+  /**
+   * Deletes the account of the signed-in user, who has to give the password again, since a stolen access token
+   * must not be enough to destroy it. The sessions go with the account. A demo account has nothing to keep.
+   */
+  async deleteAccount(userId: string, password: string): Promise<void> {
+    const user = await this.users.getSignedIn(userId);
+    if (user.isDemo) {
+      throw new AppError('DEMO_RESTRICTED');
+    }
+    if (!(await this.passwords.verify(user.passwordHash, password))) {
+      throw new AppError('INVALID_CREDENTIALS');
+    }
+    await this.users.delete(userId);
+  }
+
   /** Signs out of the session the token belongs to, if it is one of the user's. */
   async logout(userId: string, presented: string): Promise<void> {
     await this.endSession(userId, presented);

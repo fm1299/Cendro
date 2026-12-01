@@ -78,6 +78,18 @@ export class RefreshTokenRepository {
     await this.db.insert(refreshTokens).values({ userId, ...token });
   }
 
+  /** Ends every session of the user, whatever device it is on. */
+  async revokeAll(userId: string, now: Date): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      // The lock that rotations take, so that a token being rotated at this moment can't escape.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
+      await tx
+        .update(refreshTokens)
+        .set({ revokedAt: now })
+        .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+    });
+  }
+
   /**
    * Runs `work` in a transaction, holding the lock of the token's user, so that rotations and revocations of
    * their sessions take turns. Without it, revoking a family could miss a token being rotated at that moment.

@@ -1,6 +1,7 @@
 import {
   type CreateExpense,
   type Expense,
+  type ExpenseFilter,
   type ExpenseListQuery,
   localDateSchema,
   type Page,
@@ -16,6 +17,7 @@ import { CategoriesService } from '../categories';
 import { type Conversion, FxService } from '../fx';
 import { TagsService } from '../tags';
 import { UsersService } from '../users';
+import { csvChunks } from './csv/csv-export';
 import { canonicalRate, isReplayOf, type StoredExpense, toExpense } from './domain/expense';
 import { changedFields, EXPENSE_FIELDS, type ExpenseValues, stampFields } from './domain/field-versions';
 import { normalizeMerchant } from './domain/merchant-normalize';
@@ -26,6 +28,12 @@ const sortKeySchemas = {
   amount: z.string().regex(/^\d{1,15}$/),
   createdAt: timestampSchema,
 } satisfies Record<ExpenseListQuery['sort'], z.ZodType<string>>;
+
+/** How many expenses an export reads at a time. */
+const EXPORT_PAGE_SIZE = 100;
+
+/** No filters, in the order of the list. */
+const ALL: ExpenseFilter = { sort: 'occurredOn', order: 'desc' };
 
 type References = { categoryId?: string | null; tagIds?: string[] };
 
@@ -112,6 +120,35 @@ export class ExpensesService {
       nextCursor:
         rows.length > limit && last ? encodeCursor(scope, { key: last.sortKey, id: last.id }) : null,
     };
+  }
+
+  /**
+   * Every expense the filters match, a page at a time, in the order the list would show them. Pages are read
+   * as they are asked for, so a caller that writes them out as it goes never holds them all.
+   */
+  async *pages(userId: string, filter: ExpenseFilter = ALL): AsyncGenerator<Expense[]> {
+    let cursor: string | undefined;
+    do {
+      const page = await this.list(userId, { ...filter, limit: EXPORT_PAGE_SIZE, cursor });
+      if (page.items.length > 0) {
+        yield page.items;
+      }
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+  }
+
+  /** The expenses the filters match as the text of a CSV file, produced as it is read (FR-EXP-9). */
+  async *exportCsv(userId: string, filter: ExpenseFilter): AsyncGenerator<string> {
+    const [categories, tags] = await Promise.all([
+      this.categories.list(userId, { includeArchived: true }),
+      this.tags.list(userId),
+    ]);
+    const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
+    const tagNames = new Map(tags.map(({ id, name }) => [id, name]));
+    yield* csvChunks(this.pages(userId, filter), {
+      categoryName: (id) => categoryNames.get(id),
+      tagName: (id) => tagNames.get(id),
+    });
   }
 
   async get(userId: string, id: string): Promise<Expense> {

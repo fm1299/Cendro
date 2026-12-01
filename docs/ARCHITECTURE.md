@@ -127,6 +127,10 @@ infra/   ◀── used by repositories/services; imports nothing from modules/
 | ai | `ai_request_logs`, `merchant_category_rules`, `category_suggestion_events`, `insights` |
 | maintenance | No tables. It hard-deletes rows for retention (§3.4) through the owning modules' services. |
 
+Two parts of `/me` live outside the users module, which can't import what they need: `DELETE /me` is in the **auth**
+module, because it checks the password, and `GET /me/export` is in the **reports** module, which reads every kind of
+record through the owning modules' services and streams it as JSON.
+
 `reports` and the `ai/assistant` tools may **read** any user-scoped table through their own repositories, and
 every such query must be filtered by `user_id`. `expenses` also reads `tags`, to leave deleted ones out of
 `tagIds` and the tag filter.
@@ -170,7 +174,13 @@ Index: `(user_id)`, `(family_id)`.
   family can't miss a token that is being rotated at that moment.
 
 #### `password_reset_tokens`
-id, user_id, token_hash unique, expires_at (1h), used_at, created_at. Index: `(user_id)`.
+id, user_id, token_hash unique (SHA-256 of a 256-bit token), expires_at (1h), used_at, created_at. Index: `(user_id)`.
+- **One link at a time:** asking again deletes the user's unused tokens, so only the latest email works.
+- **Single use:** a token is consumed by one `UPDATE … WHERE used_at IS NULL AND expires_at > now()`, so two requests with
+  the same token can't both succeed.
+- **In the email**, the token follows a `#` (`/reset-password#token=…`), so no server and no `Referer` header sees it.
+- **No enumeration:** the answer to asking for a link is the same whether or not the address has an account, and the
+  email is sent after the answer.
 
 #### `oauth_accounts` (C)
 Not created yet: no milestone uses social login.
@@ -453,9 +463,9 @@ Here `pct` is an integer percentage. Status is `near` when `pct ≥ min(threshol
 | 🔓 POST `/auth/password/reset` | `{ token, newPassword }` | 204; all of the user's refresh tokens are revoked | 422 (invalid or expired token) |
 | 🔓 POST `/auth/demo` | none | 201 `{ user: Me, tokens }`: a fresh sandbox, 24h | 429 |
 | GET `/me` | none | 200 `Me` | |
-| PATCH `/me` | `{ defaultCurrency?, timeZone?, locale?, budgetThresholds?, aiEnabled?, aiConsent?: true }` | 200 `Me`. A currency change queues an FX recompute. | 422. Setting `aiEnabled:true` without consent → 403 AI_DISABLED. |
-| DELETE `/me` | `{ password }` | 204 | 401, 403 DEMO_RESTRICTED |
-| GET `/me/export` | none | 200 streamed `application/json` with every user-owned record. Receipts appear as 5-minute signed URLs (NFR-PRIV-1). | |
+| PATCH `/me` | `{ defaultCurrency?, timeZone?, locale?, budgetThresholds?, aiEnabled?, aiConsent?: true }` | 200 `Me`. A currency change queues an FX recompute (PLAN 6.5). Until then, expenses already converted keep the currency they were converted to. | 422. Setting `aiEnabled:true` without consent → 403 AI_DISABLED. |
+| DELETE `/me` | `{ password }` | 204. Every row the user owns goes with the account (foreign key cascades), and `user.deleted` is emitted. Limited like signing in. | 401 INVALID_CREDENTIALS, 403 DEMO_RESTRICTED |
+| GET `/me/export` | none | 200 streamed `application/json` (`{ version, exportedAt, user, categories, tags, expenses }`, written as it is read, saved as `expenses-data.json`). Receipts will appear as 5-minute signed URLs (NFR-PRIV-1, PLAN 3.4). | |
 | POST `/me/push-tokens` | `{ expoToken, platform }` | 204 (upsert) | |
 
 `tokens = { accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt }`.
@@ -515,7 +525,7 @@ How expense requests behave:
 **Reports** (aggregated in SQL over `amount_default_minor`, with deleted rows excluded, FR-REP-4)
 | Method & path | Response |
 |---|---|
-| GET `/reports/summary?month=YYYY-MM` | `{ month, currency, totalMinor, count, byCategory: [{ categoryId\|null, totalMinor, count, pctOfTotal }] }` |
+| GET `/reports/summary?month=YYYY-MM` | `{ month, currency, totalMinor, count, byCategory: [{ categoryId\|null, totalMinor, count, pctOfTotal }] }`. Without `month`, the current one in the user's time zone. `byCategory` is biggest first, and `pctOfTotal` has one decimal. |
 | GET `/reports/trends?granularity=week\|month&from&to` | `{ currency, points: [{ periodStart: LocalDate, totalMinor, count }] }` (weeks start on Monday; empty periods are zero-filled) |
 | GET `/reports/compare?from&to` | `{ current: {from,to,totalMinor,byCategory}, previous: {…same length immediately before…}, deltaMinor, deltaPct: number\|null }` |
 
@@ -649,7 +659,8 @@ How the request limits are applied:
   user, or per address when the request isn't authenticated (such as refresh). Liveness has no limit.
 - Requests that authentication rejects, and unknown routes, are not counted.
 - Counters live in Redis. While it is unavailable, limited routes answer `SERVICE_UNAVAILABLE`.
-- The client address comes from `X-Forwarded-For` only as far as `TRUST_PROXY` (a number of proxies) allows.
+- The client address comes from `X-Forwarded-For` only as far as `TRUST_PROXY` (a number of proxies) allows. A
+  request signed by the web app's server (§6) is counted by the browser address it names instead.
 
 ---
 
@@ -659,12 +670,15 @@ How the request limits are applied:
   reveal which accounts exist. Registration does reveal it (`EMAIL_TAKEN`).
 - **Access JWT:** HS256 signed with `JWT_SECRET`, 15 minutes. The header's `kid` identifies the secret, and
   `JWT_SECRET_PREVIOUS` keeps the old one valid during a rotation. Tokens are not checked against the database,
-  so a disabled or deleted account keeps access to other resources until its token expires.
+  so a disabled or deleted account keeps access to other resources until its token expires. For a deleted account that
+  means reads find nothing, and writes answer UNAUTHENTICATED, since its sync state is gone.
   **Refresh token:** opaque, 30 days, rotated as described in §3.3.
 - **Web BFF** (`apps/web/src/app/api/[...path]/route.ts` and `src/server/session.ts`):
   - Tokens live in `__Host-at` and `__Host-rt` cookies: httpOnly, Secure, SameSite=Lax, Path=/.
-  - **Open:** the API sees the BFF's address, so all web users would share the per-address limits. The BFF has
-    to pass on the browser's address in a way that a direct client of the API can't forge.
+  - **Rate limits per browser:** the BFF takes the browser's address from `X-Forwarded-For` (as far as
+    `WEB_TRUST_PROXY` proxies allow) and sends it as `X-Client-IP`, with `X-Client-IP-Signature`, the HMAC-SHA256 of
+    `client-ip:<address>` under `BFF_SECRET`. The API counts that address when the signature is valid, and
+    otherwise the connection's own, so a client that calls the API directly can't pick its address.
   - The BFF forwards requests to `API_URL` with a Bearer header. On TOKEN_EXPIRED it refreshes once, retries the
     request and sets the rotated cookies.
   - CSRF: mutating methods require `Origin` to equal the app origin **and** the `X-Requested-With: fetch` header.
@@ -672,7 +686,9 @@ How the request limits are applied:
     Tokens never reach browser JavaScript.
 - **Mobile:** tokens live in `expo-secure-store`, and a single-flight refresh mutex makes concurrent 401s share one
   refresh.
-- **Headers:** helmet on the API. On the web: CSP with nonces, `frame-ancestors 'none'` and HSTS.
+- **Headers:** helmet on the API. On the web: a CSP with a nonce for scripts, `frame-ancestors 'none'` and HSTS.
+  `apps/web/src/proxy.ts` sets the CSP for each page, since Next.js 16 renamed `middleware.ts` to `proxy.ts`. Styles may be
+  inline (`style-src 'unsafe-inline'`), because the components in use write their own `<style>` elements.
 - **Secrets** come only from the environment, validated at boot by `apps/api/src/config/env.schema.ts`. A
   `.env.example` with placeholder values is committed.
 

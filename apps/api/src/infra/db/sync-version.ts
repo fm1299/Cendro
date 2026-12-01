@@ -1,7 +1,17 @@
 import { eq, sql } from 'drizzle-orm';
 
+import { AppError } from '../../common/errors/app-error';
 import type { Transaction } from './client';
 import { userSyncState } from './schema';
+
+/**
+ * The user has no sync state when the account was deleted, which an access token outlives by a few minutes
+ * (ARCHITECTURE §6). Registration creates the row, so there is no other way for it to be missing. Whoever holds
+ * the token is no longer anyone, and a write must say so instead of failing on a foreign key.
+ */
+function accountIsGone(userId: string): AppError {
+  return new AppError('UNAUTHENTICATED', { cause: new Error(`No sync state for user ${userId}`) });
+}
 
 /**
  * Makes the user's writes wait until this transaction ends, without allocating a version. A write that reads
@@ -9,11 +19,14 @@ import { userSyncState } from './schema';
  */
 export async function lockUserWrites(tx: Transaction, userId: string): Promise<void> {
   // The same row lock `bumpVersion` takes.
-  await tx
+  const rows = await tx
     .select({ userId: userSyncState.userId })
     .from(userSyncState)
     .where(eq(userSyncState.userId, userId))
     .for('no key update');
+  if (rows.length === 0) {
+    throw accountIsGone(userId);
+  }
 }
 
 /**
@@ -28,9 +41,8 @@ export async function bumpVersion(tx: Transaction, userId: string): Promise<numb
     .where(eq(userSyncState.userId, userId))
     .returning({ version: userSyncState.lastVersion });
 
-  // Registration creates the row, so its absence is a bug.
   if (!row) {
-    throw new Error(`No sync state for user ${userId}`);
+    throw accountIsGone(userId);
   }
   return row.version;
 }
